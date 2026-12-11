@@ -8,6 +8,14 @@ Accept: application/json
 GET {{host}}/api/v1/restaurants?area=Bole&page=1&limit=5
 Accept: application/json
 
+### Restaurants in more than one area
+GET {{host}}/api/v1/restaurants?areas=Bole&areas=Piassa
+Accept: application/json
+
+### Restaurants with a maximum delivery fee
+GET {{host}}/api/v1/restaurants?maxFeeEtb=35
+Accept: application/json
+
 ### Page two
 GET {{host}}/api/v1/restaurants?page=2&limit=5
 Accept: application/json
@@ -31,4 +39,30 @@ Accept: application/json
 ### Missing restaurant menu (404)
 GET {{host}}/api/v1/restaurants/9999/menu
 Accept: application/json
+
+### A non-number does not match the id route constraint (404)
+GET {{host}}/api/v1/restaurants/abc
+Accept: application/json
+
+### Create an order (201 with a Location header)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "area": "Bole",
+  "qty": 2
+}
+
+### Read the first created order
+GET {{host}}/api/v1/orders/1
+Accept: application/json
+
+### Change its status
+PATCH {{host}}/api/v1/orders/1/status
+Content-Type: application/json
+
+{
+  "status": "Preparing"
+}
 

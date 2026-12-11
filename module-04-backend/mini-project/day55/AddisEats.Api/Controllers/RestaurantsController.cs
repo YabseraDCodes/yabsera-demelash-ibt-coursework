@@ -1,4 +1,5 @@
 using AddisEats.Api.Models.Dtos;
+using AddisEats.Api.Models;
 using AddisEats.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,22 +17,22 @@ public class RestaurantsController : ControllerBase
     }
 
     [HttpGet]
-    public IActionResult GetAll([FromQuery] string? area, [FromQuery] int page = 1, [FromQuery] int limit = 20)
+    public IActionResult GetAll([FromQuery] RestaurantQuery query)
     {
-        if (page < 1 || limit < 1 || limit > 100)
+        if (query.Page < 1 || query.Limit < 1 || query.Limit > 100)
         {
             return BadRequest("Page must be at least 1 and limit must be between 1 and 100.");
         }
 
-        var restaurants = _restaurantService.Search(area, page, limit)
+        var restaurants = _restaurantService.Search(query)
             .Select(restaurant => restaurant.ToDto())
             .ToList();
 
-        return Ok(new { data = restaurants, page, pageSize = limit });
+        return Ok(new { data = restaurants, page = query.Page, pageSize = query.Limit });
     }
 
-    [HttpGet("{id}")]
-    public IActionResult GetById(int id)
+    [HttpGet("{id:int}")]
+    public ActionResult<RestaurantDto> GetById(int id)
     {
         var restaurant = _restaurantService.GetById(id);
         if (restaurant == null)
@@ -39,6 +40,6 @@ public class RestaurantsController : ControllerBase
             return NotFound();
         }
 
-        return Ok(restaurant.ToDto());
+        return restaurant.ToDto();
     }
 }
