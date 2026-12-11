@@ -4,9 +4,23 @@ using Microsoft.Extensions.Options;
 namespace AddisEats.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/delivery-fees")]
-public sealed class DeliveryController(IOptions<DeliveryOptions> options) : ControllerBase
+[Route("api/v1/delivery")]
+public class DeliveryController : ControllerBase
 {
+    private readonly DeliveryOptions _deliveryOptions;
+
+    public DeliveryController(IOptions<DeliveryOptions> options)
+    {
+        _deliveryOptions = options.Value;
+    }
+
     [HttpGet]
-    public IActionResult GetFees() => Ok(new { options.Value.FreeAboveEtb, options.Value.DefaultFeeEtb });
+    public IActionResult GetOptions()
+    {
+        return Ok(new
+        {
+            freeAboveEtb = _deliveryOptions.FreeAboveEtb,
+            defaultFeeEtb = _deliveryOptions.DefaultFeeEtb
+        });
+    }
 }
