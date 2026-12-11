@@ -1,4 +1,5 @@
 using AddisEats.Api.Models.Dtos;
+using AddisEats.Api.Models;
 using AddisEats.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,7 +22,9 @@ public class RestaurantMenuController : ControllerBase
         var menu = _restaurantService.GetMenu(id, category);
         if (menu == null)
         {
-            return NotFound();
+            return NotFound(ApiProblemDetails.Create(
+                "RESTAURANT_NOT_FOUND", 404, "Restaurant not found",
+                $"Restaurant {id} was not found.", HttpContext.Request.Path));
         }
 
         var menuItems = menu.Select(item => item.ToDto()).ToList();

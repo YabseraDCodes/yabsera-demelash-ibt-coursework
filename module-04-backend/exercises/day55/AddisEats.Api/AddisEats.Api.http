@@ -61,3 +61,7 @@ Content-Type: application/json
 ### Read the first created order
 GET {{host}}/api/v1/orders/1
 Accept: application/json
+
+### Delete an order (204 with no response body)
+DELETE {{host}}/api/v1/orders/1
+Accept: application/json

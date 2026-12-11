@@ -7,4 +7,5 @@ public interface IOrderService
 {
     Order Place(CreateOrderRequest request);
     Order? GetById(int id);
+    bool Delete(int id);
 }

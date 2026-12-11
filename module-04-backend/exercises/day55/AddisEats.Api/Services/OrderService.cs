@@ -28,4 +28,16 @@ public class OrderService : IOrderService
     {
         return Orders.FirstOrDefault(order => order.Id == id);
     }
+
+    public bool Delete(int id)
+    {
+        var order = GetById(id);
+        if (order == null)
+        {
+            return false;
+        }
+
+        Orders.Remove(order);
+        return true;
+    }
 }
