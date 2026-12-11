@@ -15,7 +15,7 @@ public class RestaurantMenuController : ControllerBase
         _restaurantService = restaurantService;
     }
 
-    [HttpGet("{id}/menu")]
+    [HttpGet("{id:int}/menu")]
     public IActionResult GetMenu(int id, [FromQuery] string? category)
     {
         var menu = _restaurantService.GetMenu(id, category);

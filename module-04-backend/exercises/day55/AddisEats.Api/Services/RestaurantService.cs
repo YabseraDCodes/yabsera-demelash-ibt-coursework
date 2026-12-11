@@ -5,15 +5,18 @@ namespace AddisEats.Api.Services;
 
 public class RestaurantService : IRestaurantService
 {
-    public List<Restaurant> Search(string? area, int page, int limit)
+    public List<Restaurant> Search(RestaurantQuery query)
     {
         var restaurants = RestaurantData.Restaurants
             .Where(restaurant => restaurant.IsActive)
-            .Where(restaurant => string.IsNullOrWhiteSpace(area) ||
-                                 restaurant.Area.Equals(area, StringComparison.OrdinalIgnoreCase))
+            .Where(restaurant => string.IsNullOrWhiteSpace(query.Area) ||
+                                 restaurant.Area.Equals(query.Area, StringComparison.OrdinalIgnoreCase))
+            .Where(restaurant => query.Areas.Count == 0 ||
+                                 query.Areas.Any(area => restaurant.Area.Equals(area, StringComparison.OrdinalIgnoreCase)))
+            .Where(restaurant => query.MaxFeeEtb == null || restaurant.DeliveryFeeEtb <= query.MaxFeeEtb)
             .OrderBy(restaurant => restaurant.Name)
-            .Skip((page - 1) * limit)
-            .Take(limit)
+            .Skip((query.Page - 1) * query.Limit)
+            .Take(query.Limit)
             .ToList();
 
         return restaurants;
