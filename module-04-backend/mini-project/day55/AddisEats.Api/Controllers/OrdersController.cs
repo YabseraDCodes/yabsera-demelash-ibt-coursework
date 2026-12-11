@@ -1,4 +1,5 @@
 using AddisEats.Api.Models.Dtos;
+using AddisEats.Api.Models;
 using AddisEats.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,7 +22,9 @@ public class OrdersController : ControllerBase
         var order = _orderService.GetById(id);
         if (order == null)
         {
-            return NotFound();
+            return NotFound(ApiProblemDetails.Create(
+                "ORDER_NOT_FOUND", 404, "Order not found",
+                $"Order {id} was not found.", HttpContext.Request.Path));
         }
 
         return order.ToDto();
@@ -40,9 +43,33 @@ public class OrdersController : ControllerBase
         var order = _orderService.UpdateStatus(id, request.Status);
         if (order == null)
         {
-            return NotFound();
+            return NotFound(ApiProblemDetails.Create(
+                "ORDER_NOT_FOUND", 404, "Order not found",
+                $"Order {id} was not found.", HttpContext.Request.Path));
         }
 
         return order.ToDto();
+    }
+
+    [HttpDelete("{id:int}")]
+    public IActionResult Delete(int id)
+    {
+        var order = _orderService.GetById(id);
+        if (order == null)
+        {
+            return NotFound(ApiProblemDetails.Create(
+                "ORDER_NOT_FOUND", 404, "Order not found",
+                $"Order {id} was not found.", HttpContext.Request.Path));
+        }
+
+        if (order.Status == AddisEats.Api.Models.OrderStatus.Delivered)
+        {
+            return Conflict(ApiProblemDetails.Create(
+                "ORDER_ALREADY_DELIVERED", 409, "Order already delivered",
+                "This order can no longer be cancelled.", HttpContext.Request.Path));
+        }
+
+        _orderService.Delete(id);
+        return NoContent();
     }
 }

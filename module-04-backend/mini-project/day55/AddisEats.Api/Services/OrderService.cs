@@ -40,4 +40,16 @@ public class OrderService : IOrderService
         order.Status = status;
         return order;
     }
+
+    public bool Delete(int id)
+    {
+        var order = GetById(id);
+        if (order == null)
+        {
+            return false;
+        }
+
+        Orders.Remove(order);
+        return true;
+    }
 }
