@@ -1,9 +1,15 @@
 using Microsoft.AspNetCore.Mvc;
+using AddisEats.Api.Common;
 
 namespace AddisEats.Api.Models;
 
 public static class ApiProblemDetails
 {
+    public static ProblemDetails FromError(Error error, string instance)
+    {
+        return Create(error.Code, error.Status, error.Message, error.Message, instance);
+    }
+
     public static ProblemDetails Create(
         string code,
         int status,

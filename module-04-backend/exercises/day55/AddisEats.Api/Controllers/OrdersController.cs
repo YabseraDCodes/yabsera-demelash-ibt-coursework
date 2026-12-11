@@ -19,33 +19,37 @@ public class OrdersController : ControllerBase
     [HttpGet("{id:int}")]
     public ActionResult<OrderDto> GetById(int id)
     {
-        var order = _orderService.GetById(id);
-        if (order == null)
+        var result = _orderService.GetById(id);
+        if (!result.IsSuccess)
         {
-            return NotFound(ApiProblemDetails.Create(
-                "ORDER_NOT_FOUND", 404, "Order not found",
-                $"Order {id} was not found.", HttpContext.Request.Path));
+            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path));
         }
 
-        return order.ToDto();
+        return result.Value!.ToDto();
     }
 
     [HttpPost]
     public ActionResult<OrderDto> Create([FromBody] CreateOrderRequest request)
     {
-        var order = _orderService.Place(request);
+        var result = _orderService.Place(request);
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.Error!.Status,
+                ApiProblemDetails.FromError(result.Error, HttpContext.Request.Path));
+        }
 
+        var order = result.Value!;
         return CreatedAtAction(nameof(GetById), new { id = order.Id }, order.ToDto());
     }
 
     [HttpDelete("{id:int}")]
     public IActionResult Delete(int id)
     {
-        if (!_orderService.Delete(id))
+        var result = _orderService.Delete(id);
+        if (!result.IsSuccess)
         {
-            return NotFound(ApiProblemDetails.Create(
-                "ORDER_NOT_FOUND", 404, "Order not found",
-                $"Order {id} was not found.", HttpContext.Request.Path));
+            return StatusCode(result.Error!.Status,
+                ApiProblemDetails.FromError(result.Error, HttpContext.Request.Path));
         }
 
         return NoContent();

@@ -19,15 +19,13 @@ public class RestaurantMenuController : ControllerBase
     [HttpGet("{id:int}/menu")]
     public IActionResult GetMenu(int id, [FromQuery] string? category)
     {
-        var menu = _restaurantService.GetMenu(id, category);
-        if (menu == null)
+        var result = _restaurantService.GetMenu(id, category);
+        if (!result.IsSuccess)
         {
-            return NotFound(ApiProblemDetails.Create(
-                "RESTAURANT_NOT_FOUND", 404, "Restaurant not found",
-                $"Restaurant {id} was not found.", HttpContext.Request.Path));
+            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path));
         }
 
-        var menuItems = menu.Select(item => item.ToDto()).ToList();
+        var menuItems = result.Value!.Select(item => item.ToDto()).ToList();
         return Ok(menuItems);
     }
 }

@@ -17,7 +17,7 @@ public static class RestaurantData
         new Restaurant { Id = 9, Name = "Effoi Pizza", Area = "Kazanchis", DeliveryFeeEtb = 40m, OwnerPhone = "+251911000009", CommissionRate = 0.13m, Menu = CreateMenu(9) },
         new Restaurant { Id = 10, Name = "Savor", Area = "Kazanchis", DeliveryFeeEtb = 35m, OwnerPhone = "+251911000010", CommissionRate = 0.12m, Menu = CreateMenu(10) },
         new Restaurant { Id = 11, Name = "Enrico Pastry", Area = "Megenagna", DeliveryFeeEtb = 25m, OwnerPhone = "+251911000011", CommissionRate = 0.10m, Menu = CreateMenu(11) },
-        new Restaurant { Id = 12, Name = "Kaffa Coffee", Area = "Megenagna", DeliveryFeeEtb = 20m, OwnerPhone = "+251911000012", CommissionRate = 0.09m, Menu = CreateMenu(12) }
+        new Restaurant { Id = 12, Name = "Kaffa Coffee", Area = "Megenagna", DeliveryFeeEtb = 20m, OwnerPhone = "+251911000012", CommissionRate = 0.09m, IsOpen = false, Menu = CreateMenu(12) }
     };
 
     private static List<MenuItem> CreateMenu(int restaurantId)
