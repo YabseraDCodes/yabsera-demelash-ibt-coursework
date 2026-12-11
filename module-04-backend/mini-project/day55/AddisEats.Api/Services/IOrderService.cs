@@ -1,12 +1,13 @@
 using AddisEats.Api.Models;
 using AddisEats.Api.Models.Dtos;
+using AddisEats.Api.Common;
 
 namespace AddisEats.Api.Services;
 
 public interface IOrderService
 {
-    Order Place(CreateOrderRequest request);
-    Order? GetById(int id);
-    Order? UpdateStatus(int id, OrderStatus status);
-    bool Delete(int id);
+    Result<Order> Place(CreateOrderRequest request);
+    Result<Order> GetById(int id);
+    Result<Order> UpdateStatus(int id, OrderStatus status);
+    Result<bool> Delete(int id);
 }

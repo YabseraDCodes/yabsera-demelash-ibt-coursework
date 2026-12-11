@@ -48,14 +48,12 @@ public class RestaurantsController : ControllerBase
     [HttpGet("{id:int}")]
     public ActionResult<RestaurantDto> GetById(int id)
     {
-        var restaurant = _restaurantService.GetById(id);
-        if (restaurant == null)
+        var result = _restaurantService.GetById(id);
+        if (!result.IsSuccess)
         {
-            return NotFound(ApiProblemDetails.Create(
-                "RESTAURANT_NOT_FOUND", 404, "Restaurant not found",
-                $"Restaurant {id} was not found.", HttpContext.Request.Path));
+            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path));
         }
 
-        return restaurant.ToDto();
+        return result.Value!.ToDto();
     }
 }

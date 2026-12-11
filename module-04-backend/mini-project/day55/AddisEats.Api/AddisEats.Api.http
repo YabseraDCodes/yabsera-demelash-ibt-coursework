@@ -51,7 +51,11 @@ Content-Type: application/json
 {
   "restaurantId": 1,
   "area": "Bole",
-  "qty": 2
+  "phone": "0911000001",
+  "items": [
+    { "menuItemId": 11, "qty": 2 }
+  ],
+  "isScheduled": false
 }
 
 ### Read the first created order
@@ -68,5 +72,73 @@ Content-Type: application/json
 
 ### Delete an order (204 with no response body)
 DELETE {{host}}/api/v1/orders/1
+Accept: application/json
+
+### Bad restaurant id type (400 model binding)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": "one", "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### Invalid phone (400 validation)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "12345", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### Scheduled order without a time (400 cross-field validation)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }], "isScheduled": true }
+
+### Restaurant does not exist (404)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": 9999, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 99991, "qty": 1 }] }
+
+### Restaurant is closed (409)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": 12, "area": "Megenagna", "phone": "0911000001", "items": [{ "menuItemId": 121, "qty": 1 }] }
+
+### Unsupported delivery area (422)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Mercury", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### Menu item belongs to another restaurant (422)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 21, "qty": 1 }] }
+
+### Customer supplied total is ignored because it is not a request property
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 14, "qty": 1 }], "totalEtb": 1 }
+
+### Missing order (404)
+GET {{host}}/api/v1/orders/9999
+Accept: application/json
+
+### Create an order to try the delivered-order cancellation rule
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### Mark the new order delivered (replace 2 with the id from Location if needed)
+PATCH {{host}}/api/v1/orders/2/status
+Content-Type: application/json
+
+{ "status": "Delivered" }
+
+### A delivered order cannot be cancelled (409)
+DELETE {{host}}/api/v1/orders/2
 Accept: application/json
 

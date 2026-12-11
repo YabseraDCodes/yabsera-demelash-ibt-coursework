@@ -1,4 +1,5 @@
 using AddisEats.Api.Services;
+using AddisEats.Api.Common;
 using AddisEats.Api.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Diagnostics;
@@ -37,6 +38,33 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 });
 
 var app = builder.Build();
+
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    if (exception == null)
+    {
+        return;
+    }
+
+    app.Logger.LogError(exception, "Request failed at {Path}", context.Request.Path);
+
+    var (code, status, title, detail) = exception switch
+    {
+        ArgumentException => ("BAD_ARGUMENT", 400, "Invalid argument", "The request contains an invalid argument."),
+        UnauthorizedAccessException => ("FORBIDDEN", 403, "Access denied", "You do not have permission to access this resource."),
+        KeyNotFoundException => ("RESOURCE_NOT_FOUND", 404, "Resource not found", "The requested resource was not found."),
+        PaymentDeclinedException => ("PAYMENT_DECLINED", 402, "Payment declined", "The payment was declined."),
+        TimeoutException => ("SERVICE_UNAVAILABLE", 503, "Service unavailable", "A required service is temporarily unavailable."),
+        _ => ("INTERNAL_ERROR", 500, "Server error", "The request could not be completed.")
+    };
+
+    context.Response.StatusCode = status;
+    context.Response.ContentType = "application/problem+json";
+    var problem = ApiProblemDetails.Create(code, status, title, detail, context.Request.Path);
+    problem.Extensions["traceId"] = context.TraceIdentifier;
+    await context.Response.WriteAsJsonAsync(problem);
+}));
 
 if (app.Environment.IsDevelopment())
 {

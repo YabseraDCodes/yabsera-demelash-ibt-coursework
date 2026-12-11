@@ -1,5 +1,6 @@
 using AddisEats.Api.Data;
 using AddisEats.Api.Models;
+using AddisEats.Api.Common;
 
 namespace AddisEats.Api.Services;
 
@@ -22,24 +23,27 @@ public class RestaurantService : IRestaurantService
         return restaurants;
     }
 
-    public Restaurant? GetById(int id)
+    public Result<Restaurant> GetById(int id)
     {
-        return RestaurantData.Restaurants.FirstOrDefault(restaurant => restaurant.Id == id);
+        var restaurant = RestaurantData.Restaurants.FirstOrDefault(restaurant => restaurant.Id == id);
+        return restaurant == null
+            ? Result<Restaurant>.Fail("RESTAURANT_NOT_FOUND", "The restaurant was not found.", 404)
+            : Result<Restaurant>.Ok(restaurant);
     }
 
-    public List<MenuItem>? GetMenu(int restaurantId, string? category)
+    public Result<List<MenuItem>> GetMenu(int restaurantId, string? category)
     {
         var restaurant = GetById(restaurantId);
-        if (restaurant == null)
+        if (!restaurant.IsSuccess)
         {
-            return null;
+            return Result<List<MenuItem>>.Fail(restaurant.Error!.Code, restaurant.Error.Message, restaurant.Error.Status);
         }
 
-        var menu = restaurant.Menu
+        var menu = restaurant.Value!.Menu
             .Where(item => string.IsNullOrWhiteSpace(category) ||
                            item.Category.Equals(category, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        return menu;
+        return Result<List<MenuItem>>.Ok(menu);
     }
 }

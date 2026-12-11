@@ -1,51 +1,76 @@
-# AddisEats API capstone
+# AddisEats API — Capstone Week 12
 
-This is the separate Day 55 capstone mini-project, continued with the Day 56 and Day 57 requirements. It has its own in-memory restaurant data and service; it does not reference the exercise project. The seed contains twelve restaurants across four areas, with six menu items per restaurant.
+This is the separate Day 55 capstone API continued through Day 58. It has its own in-memory restaurant data and services; it does not use the exercise project.
 
-Run it with `dotnet run`. The HTTP profile uses `http://localhost:5260`; Swagger is at [http://localhost:5260/swagger](http://localhost:5260/swagger).
+Run with `dotnet run`. The HTTP profile uses `http://localhost:5260`; Swagger is at `http://localhost:5260/swagger`.
 
 ## Routes
 
-| Method and path | Purpose; path/query values | Success | Failure |
+| Method and path | What it does | Success | Main failures |
 |---|---|---|---|
-| `GET /api/v1/restaurants` | List restaurants; `area`, `areas`, `maxFeeEtb`, `page`, and `limit` are query filters | `200` with `data`, `page`, and `pageSize`, including an empty `data` list | `400 VALIDATION_FAILED`; `405 METHOD_NOT_ALLOWED` |
-| `GET /api/v1/restaurants/{id:int}` | Read one restaurant; `id` is an identifier in the path | `200` with a restaurant DTO | `404 RESTAURANT_NOT_FOUND` or `RESOURCE_NOT_FOUND`; `405 METHOD_NOT_ALLOWED` |
-| `GET /api/v1/restaurants/{id:int}/menu` | Read that restaurant's menu; optional `category` is a query filter | `200` with menu DTOs, including `[]` when there are no matches | `404 RESTAURANT_NOT_FOUND` or `RESOURCE_NOT_FOUND`; `405 METHOD_NOT_ALLOWED` |
-| `GET /api/v1/orders/{id:int}` | Read one order; `id` is an identifier in the path | `200` with an order DTO | `404 ORDER_NOT_FOUND` or `RESOURCE_NOT_FOUND`; `405 METHOD_NOT_ALLOWED` |
-| `POST /api/v1/orders` | Create an order from `restaurantId`, `area`, and `qty` in the body | `201` with an order DTO and a `Location` header | `400 VALIDATION_FAILED`; `405 METHOD_NOT_ALLOWED` |
-| `PATCH /api/v1/orders/{id:int}/status` | Change an order status; `status` is in the JSON body | `200` with the updated order DTO | `400 VALIDATION_FAILED`; `404 ORDER_NOT_FOUND` or `RESOURCE_NOT_FOUND`; `405 METHOD_NOT_ALLOWED` |
-| `DELETE /api/v1/orders/{id:int}` | Cancel an order; `id` is an identifier in the path | `204` with no response body | `404 ORDER_NOT_FOUND` or `RESOURCE_NOT_FOUND`; `409 ORDER_ALREADY_DELIVERED`; `405 METHOD_NOT_ALLOWED` |
+| `GET /api/v1/restaurants` | Search and page restaurants | 200 | 400 invalid paging values |
+| `GET /api/v1/restaurants/{id:int}` | Read one restaurant | 200 | 404 restaurant missing |
+| `GET /api/v1/restaurants/{id:int}/menu` | Read menu, optionally filtered by category | 200, including an empty list | 404 restaurant missing |
+| `GET /api/v1/orders/{id:int}` | Read an order | 200 | 404 order missing |
+| `POST /api/v1/orders` | Create an order | 201 and Location | 400 validation, 404 missing restaurant, 409 closed restaurant, 422 invalid menu selection |
+| `PATCH /api/v1/orders/{id:int}/status` | Change order status | 200 | 400 invalid status, 404 order missing |
+| `DELETE /api/v1/orders/{id:int}` | Cancel an order | 204 | 404 order missing, 409 if delivered |
 
-Each restaurant DTO leaves out `OwnerPhone` and `CommissionRate`. A restaurant with six menu items can still return `200 []` for a category with no matches; a missing restaurant returns `404`. The Day 56 query object supports one area or repeated `areas` values, an optional maximum fee, and paging defaults. The limit must be between 1 and 100; larger values return `400`. Unknown query keys are ignored consistently. JSON uses camelCase, omits null properties, and returns order statuses as strings.
+## Capstone Week 12 validation and errors
 
-## Day 57 API design
+Validation is applied at each layer: the integer route constraint, ASP.NET model binding, request data annotations, service business rules, and database consistency. There is no database in this in-memory project, so database consistency is not currently exercised.
 
-This day aligns the capstone routes with the written design: identifiers stay in paths, filters stay in the query string, resource paths use nouns, and restaurant/menu nesting stays one level deep. `/api/v1` versions the API as a whole. For a status change, `PATCH /api/v1/orders/{id}/status` is preferred over a verb-shaped URL because only part of the order changes.
+The create-order request requires a restaurant ID, area, Ethiopian mobile number, and at least one menu item. Each item needs a positive menu ID and a quantity from 1 to 50. A scheduled order also needs `scheduledFor`; this uses `IValidatableObject` because the rule depends on both `isScheduled` and `scheduledFor`. Status updates validate that the status is one of the known enum values.
 
-The application uses one ProblemDetails shape for errors: `type`, `title`, `status`, `detail`, `instance`, and a machine-readable `code`; validation errors also include `errors`. Framework model-binding failures and controller errors use the same shape. Empty search results remain `200` with an empty list, not `404`. A `500` describes a server failure and is not used for invalid input. `DELETE` returns `204` only after the order is removed; an already-delivered order returns `409`.
+The service uses `Result<T>` when restaurant or order work can fail. It reports a missing or closed restaurant, an unsupported delivery area, an item from another restaurant, a missing order, or a delivered order cancellation without throwing an exception. Controllers return those failures as ProblemDetails.
 
-### Error catalogue
+Order prices and totals are never read from the client request. The service copies menu-item prices from the server's restaurant data, adds the delivery fee, and validates the computed ETB amount. Sending a `totalEtb` property has no effect.
 
-| Code | Status | When | Message |
-|---|---:|---|---|
-| `VALIDATION_FAILED` | 400 | A query or body cannot be read or has an invalid page/limit | Check the named field and its allowed value. |
-| `RESTAURANT_NOT_FOUND` | 404 | The restaurant id does not exist | The restaurant was not found. |
-| `ORDER_NOT_FOUND` | 404 | The order id does not exist | The order was not found. |
-| `RESOURCE_NOT_FOUND` | 404 | A URL does not match an API route | The requested resource was not found. |
-| `METHOD_NOT_ALLOWED` | 405 | The URL exists but the HTTP method is not supported | This HTTP method is not supported for this resource. |
-| `UNAUTHENTICATED` | 401 | Credentials are missing or invalid | Valid credentials are required. |
-| `FORBIDDEN` | 403 | The caller has no permission for the operation | You do not have permission to access this resource. |
-| `RESTAURANT_CLOSED` | 409 | An order is attempted while the restaurant is closed | This restaurant is closed. |
-| `ORDER_ALREADY_DELIVERED` | 409 | A delivered order is being cancelled | This order can no longer be cancelled. |
-| `AMOUNT_INVALID` | 422 | A well-formed order has a zero or negative total | The order total must be above zero. |
-| `PAYMENT_DECLINED` | 402 | TeleBirr refuses a payment | The payment was declined. |
+The exception middleware runs first. It logs the full exception and request path on the server; the response contains a generic ProblemDetails message and a trace ID, without exception details or a stack trace. It maps bad arguments to 400, access errors to 403, missing keys to 404, payment declines to 402, timeouts to 503, and unexpected errors to 500.
 
-The current routes use `VALIDATION_FAILED`, `RESTAURANT_NOT_FOUND`, `ORDER_NOT_FOUND`, `RESOURCE_NOT_FOUND`, `METHOD_NOT_ALLOWED`, and `ORDER_ALREADY_DELIVERED`. The remaining codes document expected failures for features that are not part of this day's API. The twelve-route warm-up list was not supplied with the reading materials, so the table above documents the actual capstone routes instead of inventing additional endpoints.
+Restaurant 12 is seeded as closed for the 409 request example. The .http file also contains bad binding, phone and scheduled-order examples; restaurant-not-found, closed-restaurant, wrong-menu-item and order-not-found requests; plus the request to move an order to Delivered before testing the cancellation conflict.
 
-## Project files
+### Example ProblemDetails response
 
-- `Controllers` handles HTTP requests and status codes.
-- `Services` filters restaurant data and stores and looks up in-memory orders.
-- `Models` contains entities, DTO mapping methods, and the shared ProblemDetails creator.
-- `Data` contains the twelve restaurants and their menus.
-- `Program.cs` registers services and configures Swagger, JSON serialization, model-binding errors, and empty status responses.
+A validation error has this shape; the error list contains the relevant field and its message:
+
+```json
+{
+  "type": "https://addiseats.et/errors/validation-failed",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "detail": "The request could not be read.",
+  "instance": "/api/v1/orders",
+  "code": "VALIDATION_FAILED",
+  "errors": { "Phone": ["Enter a valid Ethiopian mobile number starting with 09, 07, or +251."] }
+}
+```
+
+Service failures use the same fields with their own code and status: `RESTAURANT_NOT_FOUND` (404), `RESTAURANT_CLOSED` (409), `AREA_NOT_SUPPORTED` (422), `ITEM_NOT_IN_RESTAURANT` (422), `ORDER_NOT_FOUND` (404), and `ORDER_ALREADY_DELIVERED` (409). An unhandled exception returns `INTERNAL_ERROR` (500), a generic detail, and a request trace ID.
+
+The service response bodies for an order with a missing/closed restaurant or a mismatched item are:
+
+```text
+{"type":"https://addiseats.et/errors/restaurant-not-found","title":"The restaurant was not found.","status":404,"detail":"The restaurant was not found.","instance":"/api/v1/orders","code":"RESTAURANT_NOT_FOUND"}
+{"type":"https://addiseats.et/errors/restaurant-closed","title":"This restaurant is closed.","status":409,"detail":"This restaurant is closed.","instance":"/api/v1/orders","code":"RESTAURANT_CLOSED"}
+{"type":"https://addiseats.et/errors/area-not-supported","title":"Choose a supported delivery area.","status":422,"detail":"Choose a supported delivery area.","instance":"/api/v1/orders","code":"AREA_NOT_SUPPORTED"}
+{"type":"https://addiseats.et/errors/item-not-in-restaurant","title":"A menu item does not belong to this restaurant.","status":422,"detail":"A menu item does not belong to this restaurant.","instance":"/api/v1/orders","code":"ITEM_NOT_IN_RESTAURANT"}
+{"type":"https://addiseats.et/errors/order-not-found","title":"The order was not found.","status":404,"detail":"The order was not found.","instance":"/api/v1/orders/9999","code":"ORDER_NOT_FOUND"}
+{"type":"https://addiseats.et/errors/order-already-delivered","title":"This order can no longer be cancelled.","status":409,"detail":"This order can no longer be cancelled.","instance":"/api/v1/orders/2","code":"ORDER_ALREADY_DELIVERED"}
+```
+
+Model-binding, phone, and scheduled-time rejections use the 400 body shown above, with an `errors` entry for the rejected field. Error messages are copied from ASP.NET model state and can vary for malformed JSON values.
+
+A `PaymentDeclinedException` is mapped to 402 as shown in the materials, but this API has no payment endpoint, so there is no real order request that can trigger a payment decline yet. The API has no authentication or payment integration; those features were not added just to manufacture failure examples.
+
+## Files added or updated for Day 58
+
+- `Validation/EthiopianMobileAttribute.cs` and `Validation/EtbAmountAttribute.cs`: the two small validation attributes.
+- `Common/Results.cs`: the service result and error types, following the supplied Car Rental project style.
+- `Common/PaymentDeclinedException.cs`: the exception type recognized by the global handler.
+- `Models/Dtos/OrderDto.cs`: request field validation, the scheduled-order rule, and response mapping.
+- `Models/Order.cs`, `Models/OrderItem.cs`, and `Data/RestaurantData.cs`: store order items, calculated prices, and a closed sample restaurant.
+- `Services/OrderService.cs` and `Services/RestaurantService.cs`: return Result values for expected missing-resource and business-rule outcomes.
+- Controllers: convert service errors to the common ProblemDetails format.
+- `Program.cs`: handle model validation consistently and catch/log unhandled exceptions before other middleware.
+- `AddisEats.Api.http`: provides example success and rejection requests.
