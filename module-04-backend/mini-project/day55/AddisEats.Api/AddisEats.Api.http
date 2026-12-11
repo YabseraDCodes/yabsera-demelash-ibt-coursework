@@ -1,0 +1,34 @@
+@host = http://localhost:5260
+
+### All restaurants
+GET {{host}}/api/v1/restaurants
+Accept: application/json
+
+### Filtered and paged restaurants
+GET {{host}}/api/v1/restaurants?area=Bole&page=1&limit=5
+Accept: application/json
+
+### Page two
+GET {{host}}/api/v1/restaurants?page=2&limit=5
+Accept: application/json
+
+### One restaurant
+GET {{host}}/api/v1/restaurants/1
+Accept: application/json
+
+### Restaurant not found
+GET {{host}}/api/v1/restaurants/9999
+Accept: application/json
+
+### Menu for a restaurant
+GET {{host}}/api/v1/restaurants/1/menu
+Accept: application/json
+
+### No menu items match this category (200 with an empty array)
+GET {{host}}/api/v1/restaurants/1/menu?category=Dessert
+Accept: application/json
+
+### Missing restaurant menu (404)
+GET {{host}}/api/v1/restaurants/9999/menu
+Accept: application/json
+
