@@ -1,4 +1,4 @@
-using AddisEats.Api.Models;
+using AddisEats.Api.Models.Dtos;
 using AddisEats.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,14 +6,25 @@ namespace AddisEats.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/restaurants")]
-public class RestaurantMenuController(IRestaurantService restaurantService) : ControllerBase
+public class RestaurantMenuController : ControllerBase
 {
-    [HttpGet("{id:int}/menu")]
-    [ProducesResponseType(typeof(IReadOnlyList<MenuItem>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult<IReadOnlyList<MenuItem>> GetMenu(int id)
+    private readonly IRestaurantService _restaurantService;
+
+    public RestaurantMenuController(IRestaurantService restaurantService)
     {
-        var menu = restaurantService.GetMenu(id);
-        return menu is null ? NotFound() : Ok(menu);
+        _restaurantService = restaurantService;
+    }
+
+    [HttpGet("{id}/menu")]
+    public IActionResult GetMenu(int id, [FromQuery] string? category)
+    {
+        var menu = _restaurantService.GetMenu(id, category);
+        if (menu == null)
+        {
+            return NotFound();
+        }
+
+        var menuItems = menu.Select(item => item.ToDto()).ToList();
+        return Ok(menuItems);
     }
 }

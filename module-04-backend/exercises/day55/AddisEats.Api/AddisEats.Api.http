@@ -1,18 +1,33 @@
-@AddisEats.Api_HostAddress = http://localhost:5045
+@host = http://localhost:5045
 
-GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?page=1&limit=5
+### All restaurants
+GET {{host}}/api/v1/restaurants
 Accept: application/json
 
-###
-GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?page=2&limit=5
+### Filtered and paged restaurants
+GET {{host}}/api/v1/restaurants?area=Bole&page=1&limit=5
 Accept: application/json
 
-###
-GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/12/menu
+### Page two
+GET {{host}}/api/v1/restaurants?page=2&limit=5
 Accept: application/json
 
-###
-GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/99/menu
+### One restaurant
+GET {{host}}/api/v1/restaurants/1
 Accept: application/json
 
-###
+### Restaurant not found
+GET {{host}}/api/v1/restaurants/9999
+Accept: application/json
+
+### Menu for a restaurant
+GET {{host}}/api/v1/restaurants/1/menu
+Accept: application/json
+
+### No menu items match this category (200 with an empty array)
+GET {{host}}/api/v1/restaurants/1/menu?category=Dessert
+Accept: application/json
+
+### Missing restaurant menu (404)
+GET {{host}}/api/v1/restaurants/9999/menu
+Accept: application/json
