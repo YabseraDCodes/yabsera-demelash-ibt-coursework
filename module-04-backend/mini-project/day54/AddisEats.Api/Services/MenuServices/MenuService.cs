@@ -5,46 +5,43 @@ namespace AddisEats.Api.Services.MenuServices;
 
 public class MenuService : IMenuService
 {
-    private static readonly List<MenuItem> _menuItems =
-    [
-        new() { Id = 1, Name = "Doro Wot", Category = "Main", Price = 450m },
-        new() { Id = 2, Name = "Tibs", Category = "Main", Price = 520m },
-        new() { Id = 3, Name = "Sambusa", Category = "Starter", Price = 80m },
-        new() { Id = 4, Name = "Chechebsa", Category = "Breakfast", Price = 180m },
-        new() { Id = 5, Name = "Shiro", Category = "Main", Price = 240m }
-    ];
+    private static List<MenuItem> _menuItems = new List<MenuItem>
+    {
+        new MenuItem { Id = 1, Name = "Doro wot", Category = "Main", Price = 420m },
+        new MenuItem { Id = 2, Name = "Shiro", Category = "Main", Price = 180m },
+        new MenuItem { Id = 3, Name = "Tibs", Category = "Main", Price = 350m },
+        new MenuItem { Id = 4, Name = "Coffee", Category = "Drink", Price = 45m }
+    };
 
-    private static int _nextId = 6;
+    private static int _nextId = 5;
+    private readonly int _pageSize;
 
     public MenuService(IOptions<MenuOptions> options)
     {
-        PageSize = Math.Clamp(options.Value.DefaultPageSize, 1, 100);
+        _pageSize = options.Value.DefaultPageSize;
     }
 
-    private int PageSize { get; }
-
-    public List<MenuItem> GetAll(string? category)
+    public List<MenuItem> GetMenuItems(string? category)
     {
         var items = _menuItems
             .Where(item => string.IsNullOrWhiteSpace(category) ||
                            item.Category.Equals(category, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(item => item.Id)
-            .Take(PageSize)
+            .Take(_pageSize)
             .ToList();
 
         return items;
     }
 
-    public MenuItem? GetById(int id)
+    public MenuItem? GetMenuItem(int id)
     {
         return _menuItems.FirstOrDefault(item => item.Id == id);
     }
 
-    public MenuItem Create(MenuItem menuItem)
+    public MenuItem AddMenuItem(MenuItem menuItem)
     {
-        menuItem.Id = _nextId++;
+        menuItem.Id = _nextId;
+        _nextId++;
         _menuItems.Add(menuItem);
         return menuItem;
     }
-
 }
