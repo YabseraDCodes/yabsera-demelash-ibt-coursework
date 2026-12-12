@@ -264,3 +264,23 @@ Invoke-WebRequest -Uri 'http://localhost:5260/api/v1/auth/login' -Method Post -C
 ```
 
 This request should be rejected by the 2 MB Kestrel limit. Rate-limit examples need to be sent repeatedly as their comments describe; wait for the one-minute window to reset before continuing with other requests.
+
+## Day 65 — Capstone: Email and notifications
+
+The capstone sends local development notifications for three order events. The order service raises events, and a separate handler selects recipients and channels.
+
+| Event | Recipient | Channel | Message |
+|---|---|---|---|
+| OrderPlaced | Customer | Email and SMS | Order receipt and delivery summary |
+| OrderPlaced | Restaurant owner | Email | New order notice |
+| OrderAccepted (Preparing) | Customer | SMS | Acceptance notice |
+| OrderCancelled | Customer and restaurant owner | Email | Cancellation notice |
+| OrderCancelled | Assigned courier | SMS | Cancellation notice |
+
+Emails contain HTML and plain text alternatives. Template values in HTML are encoded; amount and time are formatted as ETB and Addis Ababa local time. Subjects are generic and do not include personal details. Transactional order messages are sent regardless of saved notification preferences. The development email and SMS senders write `.eml` and `.sms` files under `outbox/`, which is ignored by Git. Seeded addresses use `example.com`; no real provider or real customer data is used.
+
+The notification dispatcher retries temporary failures with exponential delays (1, 2, 4, and 8 seconds), up to five attempts. It uses an event/order/recipient/channel idempotency key and places failures in an in-memory dead-letter list. Set `Notifications__SimulateEmailTimeouts=2` before starting the API to test two temporary email failures followed by a single `.eml` output. Clear the variable after the check. Notification preferences are held in memory for future non-transactional messages.
+
+The SMS sender records character count. Amharic messages use Unicode encoding; messages over about 70 characters may span multiple segments and cost more.
+
+Day 65 files: `Models/Notifications.cs` holds event and delivery data; `Services/INotificationServices.cs` defines sender/channel contracts; `Services/NotificationServices.cs` contains event handling, email/SMS channels, retries, and file senders; `Templates/` contains the HTML and plain text email templates. Two rendered examples are in `docs/day65-samples/`. Use the Day 65 requests in `AddisEats.Api.http` and inspect the ignored `outbox/` folder.

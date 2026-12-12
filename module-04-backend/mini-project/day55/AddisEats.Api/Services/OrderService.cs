@@ -9,6 +9,7 @@ namespace AddisEats.Api.Services;
 public class OrderService : IOrderService
 {
     private readonly ILogger<OrderService> _logger;
+    private readonly IOrderEventPublisher _orderEvents;
     private static readonly List<Order> Orders = new()
     {
         new Order
@@ -29,12 +30,13 @@ public class OrderService : IOrderService
     };
     private static int _nextId = 3;
 
-    public OrderService(ILogger<OrderService> logger)
+    public OrderService(ILogger<OrderService> logger, IOrderEventPublisher orderEvents)
     {
         _logger = logger;
+        _orderEvents = orderEvents;
     }
 
-    public Result<Order> Place(CreateOrderRequest request, int customerId)
+    public async Task<Result<Order>> Place(CreateOrderRequest request, int customerId)
     {
         var restaurant = RestaurantData.Restaurants.FirstOrDefault(item => item.Id == request.RestaurantId);
         if (restaurant == null)
@@ -108,6 +110,8 @@ public class OrderService : IOrderService
         _logger.LogInformation("Order {OrderId} placed for restaurant {RestaurantId} in {Area} with total {TotalEtb} ETB",
             order.Id, order.RestaurantId, order.Area, order.TotalEtb);
 
+        await _orderEvents.PublishAsync(new OrderNotificationEvent("OrderPlaced", order));
+
         return Result<Order>.Ok(order);
     }
 
@@ -119,7 +123,7 @@ public class OrderService : IOrderService
             : Result<Order>.Ok(order);
     }
 
-    public Result<Order> UpdateStatus(int id, OrderStatus status)
+    public async Task<Result<Order>> UpdateStatus(int id, OrderStatus status)
     {
         var order = GetById(id);
         if (!order.IsSuccess)
@@ -129,10 +133,16 @@ public class OrderService : IOrderService
 
         order.Value!.Status = status;
         _logger.LogInformation("Order {OrderId} status changed to {Status}", order.Value.Id, status);
+
+        if (status == OrderStatus.Preparing)
+        {
+            await _orderEvents.PublishAsync(new OrderNotificationEvent("OrderAccepted", order.Value));
+        }
+
         return Result<Order>.Ok(order.Value);
     }
 
-    public Result<bool> Delete(int id)
+    public async Task<Result<bool>> Delete(int id)
     {
         var order = GetById(id);
         if (!order.IsSuccess)
@@ -147,6 +157,7 @@ public class OrderService : IOrderService
 
         Orders.Remove(order.Value);
         _logger.LogInformation("Order {OrderId} cancelled", order.Value.Id);
+        await _orderEvents.PublishAsync(new OrderNotificationEvent("OrderCancelled", order.Value));
         return Result<bool>.Ok(true);
     }
 }

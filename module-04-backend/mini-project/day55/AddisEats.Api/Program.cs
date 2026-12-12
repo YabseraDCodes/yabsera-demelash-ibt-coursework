@@ -144,6 +144,15 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddSingleton<IEmailSender, FileEmailSender>();
+builder.Services.AddSingleton<ISmsSender, FileSmsSender>();
+builder.Services.AddSingleton<INotificationPreferenceStore, NotificationPreferenceStore>();
+builder.Services.AddSingleton<EmailTemplateRenderer>();
+builder.Services.AddSingleton<INotificationChannel, EmailNotificationChannel>();
+builder.Services.AddSingleton<INotificationChannel, SmsNotificationChannel>();
+builder.Services.AddSingleton<INotificationDispatcher, NotificationDispatcher>();
+builder.Services.AddSingleton<IOrderEventHandler, OrderNotificationHandler>();
+builder.Services.AddSingleton<IOrderEventPublisher, OrderEventDispatcher>();
 builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
 builder.Services.AddScoped<PhotoService>();
 builder.Services.AddScoped<AuditActionFilter>();
@@ -219,7 +228,6 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 
-app.UseMiddleware<RequestBodyLimitMiddleware>();
 app.UseCors("Frontend");
 
 app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
@@ -246,6 +254,7 @@ app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
             traceId: httpContext.TraceIdentifier));
 });
 
+app.UseMiddleware<RequestBodyLimitMiddleware>();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

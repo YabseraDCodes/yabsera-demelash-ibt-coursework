@@ -14,6 +14,7 @@ public class Order
     public decimal TotalEtb { get; set; }
     public bool IsScheduled { get; set; }
     public DateTime? ScheduledFor { get; set; }
+    public DateTime PlacedOnUtc { get; set; } = DateTime.UtcNow;
     public OrderStatus Status { get; set; } = OrderStatus.Placed;
     public string? ConfirmationPhotoStoredName { get; set; }
     public string? ConfirmationPhotoOriginalName { get; set; }
