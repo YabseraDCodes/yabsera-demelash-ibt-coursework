@@ -104,3 +104,49 @@ The `AddisEats.Api.http` file has requests to confirm a supplied correlation ID 
 ### Exercises that need later-day features
 
 No scoped service is captured by a middleware constructor. The two-terminal lifetime experiment is described rather than leaving the known-bad constructor injection in the application; this API does not have request-specific scoped state to expose through a concurrent request. The reversed authentication/authorization experiment also needs a protected endpoint and registered auth handlers, neither of which is in this capstone yet. The future middleware calls remain commented and in their intended order. No exception filter was added; exception responses still have one owner, the global middleware.
+
+## Day 60 — Logging and API documentation
+
+### Logging policy
+
+- Use named message-template fields in every logger call; do not concatenate strings or interpolate values into log messages.
+- The timing middleware writes one completion log per request with method, path, response status, elapsed time, and the correlation ID in the active scope. It logs at Warning above 1000 ms and Information otherwise.
+- Order placement, status changes, and expected validation or business-rule rejections are Information events. Unexpected exceptions are logged at Error.
+- Never log full phone numbers, request bodies, API keys, tokens, connection strings, card/payment details, or home addresses. The order service logs order and restaurant IDs, area, amount, and business decisions only.
+- `appsettings.json` sets the AddisEats category to Debug, Microsoft and Entity Framework Core to Warning, and enables console scopes. Development logging also includes scopes.
+
+The correlation middleware creates or accepts one ID and puts it in a logging scope. An `OrderService` log line inherits it without the service knowing about the middleware. The audit filter is applied only to restaurant-by-ID, so its logged action argument is a restaurant ID rather than customer data.
+
+One sample `GET /swagger/v1/swagger.json` produced one Information record: its timing line. One sample `POST /api/v1/orders` produced two Information records: one business event from `OrderService` and one request-completion line from the timing middleware. Both contained the same correlation ID; neither contained the supplied phone number.
+
+### Error catalogue
+
+Clients should inspect the `code` field rather than parse the human-readable message.
+
+| Code | Status | Meaning |
+|---|---:|---|
+| `VALIDATION_FAILED` | 400 | Request body or query values did not pass validation. |
+| `BAD_ARGUMENT` | 400 | An argument exception was handled by the global exception middleware. |
+| `API_KEY_REQUIRED` | 401 | The `/admin` branch did not receive an `X-Api-Key` header. |
+| `FORBIDDEN` | 403 | A request was not permitted. |
+| `RESTAURANT_NOT_FOUND` | 404 | The requested restaurant does not exist. |
+| `ORDER_NOT_FOUND` | 404 | The requested order does not exist. |
+| `RESOURCE_NOT_FOUND` | 404 | No route matched the request. |
+| `METHOD_NOT_ALLOWED` | 405 | The route does not support this HTTP method. |
+| `UNAUTHENTICATED` | 401 | Credentials are missing or invalid. |
+| `STATE_CONFLICT` | 409 | The requested state change conflicts with the current state. |
+| `VALUE_INVALID` | 422 | A request value cannot be accepted. |
+| `RESTAURANT_CLOSED` | 409 | An order was attempted while the restaurant is closed. |
+| `ORDER_ALREADY_DELIVERED` | 409 | A delivered order cannot be cancelled. |
+| `AREA_NOT_SUPPORTED` | 422 | The delivery area is not supported. |
+| `ITEM_NOT_IN_RESTAURANT` | 422 | A requested menu item belongs to another restaurant. |
+| `AMOUNT_INVALID` | 422 | A calculated order amount is invalid. |
+| `PAYMENT_DECLINED` | 402 | A payment-declined exception was raised; there is no payment route in this project yet. |
+| `SERVICE_UNAVAILABLE` | 503 | A required service timed out. |
+| `INTERNAL_ERROR` | 500 | An unexpected server error occurred. |
+
+### Swagger and OpenAPI
+
+The Development Swagger page is at `http://localhost:5260/swagger`, and its machine-readable document is at `http://localhost:5260/swagger/v1/swagger.json`. The generated, portable copy lives at `docs/openapi.json` and can be imported into Postman without starting the app. `Program.cs` supplies the document title and description and loads the generated XML comments. The controllers supply Swagger tags; action comments explain their behavior and responses; DTO properties provide Addis Ababa examples; and `ProducesResponseType` lists success and error response shapes.
+
+The project file enables XML documentation and suppresses only warning 1591 for other public members. Each action documents its expected success and failure statuses with the appropriate DTO or ProblemDetails body type.

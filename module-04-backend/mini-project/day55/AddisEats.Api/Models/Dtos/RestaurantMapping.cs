@@ -6,19 +6,23 @@ public static class RestaurantMapping
 {
     public static RestaurantDto ToDto(this Restaurant restaurant)
     {
-        return new RestaurantDto(
-            restaurant.Id,
-            restaurant.Name,
-            restaurant.Area,
-            restaurant.DeliveryFeeEtb);
+        return new RestaurantDto
+        {
+            Id = restaurant.Id,
+            Name = restaurant.Name,
+            Area = restaurant.Area,
+            DeliveryFeeEtb = restaurant.DeliveryFeeEtb
+        };
     }
 
     public static MenuItemDto ToDto(this MenuItem menuItem)
     {
-        return new MenuItemDto(
-            menuItem.Id,
-            menuItem.Name,
-            menuItem.Category,
-            menuItem.PriceEtb);
+        return new MenuItemDto
+        {
+            Id = menuItem.Id,
+            Name = menuItem.Name,
+            Category = menuItem.Category,
+            PriceEtb = menuItem.PriceEtb
+        };
     }
 }

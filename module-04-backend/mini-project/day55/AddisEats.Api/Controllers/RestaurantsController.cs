@@ -17,8 +17,14 @@ public class RestaurantsController : ControllerBase
         _restaurantService = restaurantService;
     }
 
+    /// <summary>Find restaurants by area and delivery fee.</summary>
+    /// <response code="200">Returns the requested page, which can have no matches.</response>
+    /// <response code="400">The query values could not be read or the page values are invalid.</response>
     [HttpGet]
-    public IActionResult GetAll([FromQuery] RestaurantQuery query)
+    [ProducesResponseType(typeof(RestaurantSearchResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public ActionResult<RestaurantSearchResponse> GetAll([FromQuery] RestaurantQuery query)
     {
         if (query.Page < 1 || query.Limit < 1 || query.Limit > 100)
         {
@@ -43,11 +49,23 @@ public class RestaurantsController : ControllerBase
             .Select(restaurant => restaurant.ToDto())
             .ToList();
 
-        return Ok(new { data = restaurants, page = query.Page, pageSize = query.Limit });
+        return Ok(new RestaurantSearchResponse
+        {
+            Data = restaurants,
+            Page = query.Page,
+            PageSize = query.Limit
+        });
     }
 
+    /// <summary>Find one restaurant by its identifier.</summary>
+    /// <param name="id">The restaurant identifier.</param>
+    /// <response code="200">Returns the restaurant.</response>
+    /// <response code="404">No restaurant has this identifier.</response>
     [HttpGet("{id:int}")]
     [ServiceFilter(typeof(AuditActionFilter))]
+    [ProducesResponseType(typeof(RestaurantDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public ActionResult<RestaurantDto> GetById(int id)
     {
         var result = _restaurantService.GetById(id);
