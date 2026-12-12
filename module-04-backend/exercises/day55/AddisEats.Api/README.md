@@ -215,6 +215,16 @@ There is no phone number, address or password in the token. Reusing a revoked re
 
 The manual Day 61 checks returned 200 for login, 401 for an order request without a token, and 404 for a valid-token order lookup because no order with that ID existed. Registration returned 201 without a password or hash. Refresh returned 200; replaying the old token returned 401 and also invalidated the replacement. Logout returned 204; the access token remained accepted briefly afterward.
 
+## Day 64 — File uploads
+
+The exercise adds menu-item photo uploads and private delivery-confirmation photos to this API. Files are saved outside the project and web root under `%LOCALAPPDATA%\\AddisEats\\Uploads`. Each upload checks its size, allowed extension, declared content type, and file signature. The stored filename is a GUID; the original name is kept only for display. The upload stream is rewound after checking the signature so the saved image remains complete.
+
+Restaurant owners upload menu photos at `POST /api/v1/menu-items/{id}/photo`; anyone can read one at `GET /api/v1/menu-items/{id}/photo` with a seven-day public cache. An assigned courier uploads an order confirmation at `POST /api/v1/orders/{id}/confirmation-photo`; readers authorized for that order can fetch it with `private, no-store` caching. Replacing a photo removes its previous file.
+
+See the Day 64 multipart examples in `AddisEats.Api.http`. They use the small valid JPEG/PNG and invalid-file samples in `docs/day64-samples`. The oversize sample is generated temporarily by the command beside that request and should be deleted after checking.
+
+Day 64 files: `Services/IFileStorage.cs` and `LocalFileStorage.cs` separate disk operations from validation; `Services/PhotoService.cs` checks the upload; `Controllers/MenuItemPhotosController.cs` and `OrderConfirmationPhotosController.cs` apply the photo routes and access rules; `Middleware/RequestBodyLimitMiddleware.cs` keeps the normal request limit and the upload-specific limit.
+
 This project keeps users and refresh tokens in memory, matching the existing in-memory API. They reset when the app restarts. The signing key in `appsettings.json` is temporary local exercise configuration and must be moved to secret storage in Day 63. Replace the placeholder values at the top of the `.http` file with tokens copied from the login and refresh responses before sending protected requests.
 
 ### Day 61 files

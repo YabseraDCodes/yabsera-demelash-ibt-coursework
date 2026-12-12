@@ -15,11 +15,12 @@ public class CourierOrderHandler : AuthorizationHandler<OperationAuthorizationRe
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         var canRead = requirement.Name == OrderOperations.Read.Name;
         var canUpdate = requirement.Name == OrderOperations.Update.Name;
+        var canUploadConfirmation = requirement.Name == OrderOperations.UploadConfirmation.Name;
 
         if (context.User.IsInRole("Courier") &&
             int.TryParse(userId, out var courierId) &&
             order.CourierId == courierId &&
-            (canRead || canUpdate))
+            (canRead || canUpdate || canUploadConfirmation))
         {
             context.Succeed(requirement);
         }

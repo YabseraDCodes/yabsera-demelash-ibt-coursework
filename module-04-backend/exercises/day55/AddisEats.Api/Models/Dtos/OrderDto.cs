@@ -70,6 +70,9 @@ public class OrderDto
     /// <summary>The current order status.</summary>
     /// <example>Placed</example>
     public OrderStatus Status { get; set; }
+
+    /// <summary>The private delivery confirmation photo endpoint, when uploaded.</summary>
+    public string? ConfirmationPhotoUrl { get; set; }
 }
 
 /// <summary>Information required to place an order.</summary>
@@ -163,7 +166,10 @@ public static class OrderMapping
             TotalEtb = includePayment ? order.TotalEtb : null,
             IsScheduled = order.IsScheduled,
             ScheduledFor = order.ScheduledFor,
-            Status = order.Status
+            Status = order.Status,
+            ConfirmationPhotoUrl = order.ConfirmationPhotoStoredName == null
+                ? null
+                : $"/api/v1/orders/{order.Id}/confirmation-photo"
         };
     }
 }

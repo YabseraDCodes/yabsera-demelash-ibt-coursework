@@ -22,3 +22,7 @@ TestResults/
 ## Local settings and secrets
 appsettings.*.local.json
 secrets.json
+
+## Uploaded files stay out of the repository
+uploads/
+docs/day64-samples/too-large.jpg

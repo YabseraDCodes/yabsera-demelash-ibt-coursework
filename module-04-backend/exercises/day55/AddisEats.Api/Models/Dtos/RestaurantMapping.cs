@@ -22,7 +22,10 @@ public static class RestaurantMapping
             Id = menuItem.Id,
             Name = menuItem.Name,
             Category = menuItem.Category,
-            PriceEtb = menuItem.PriceEtb
+            PriceEtb = menuItem.PriceEtb,
+            PhotoUrl = menuItem.PhotoStoredName == null
+                ? null
+                : $"/api/v1/menu-items/{menuItem.Id}/photo"
         };
     }
 }

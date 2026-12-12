@@ -15,6 +15,9 @@ public class Order
     public bool IsScheduled { get; set; }
     public DateTime? ScheduledFor { get; set; }
     public OrderStatus Status { get; set; } = OrderStatus.Placed;
+    public string? ConfirmationPhotoStoredName { get; set; }
+    public string? ConfirmationPhotoOriginalName { get; set; }
+    public string? ConfirmationPhotoContentType { get; set; }
 }
 
 public enum OrderStatus

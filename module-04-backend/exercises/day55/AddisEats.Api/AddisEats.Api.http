@@ -325,3 +325,96 @@ Authorization: Bearer {{restaurantAccessToken}}
 Content-Type: application/json
 
 { "name": "Doro wot", "category": "Main", "priceEtb": 420 }
+
+### Day 64: owner uploads a menu photo (201 with Location)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="real-photo.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/real-photo.jpg
+--Day64Boundary--
+
+### Public photo read (200, Cache-Control: public, max-age=604800)
+GET {{host}}/api/v1/menu-items/11/photo
+
+### Renamed text is rejected by its signature (400, FILE_SIGNATURE_INVALID)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="text-renamed.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/text-renamed.jpg
+--Day64Boundary--
+
+### Disallowed extension (400, FILE_EXTENSION_NOT_ALLOWED)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="text-renamed.txt"
+Content-Type: text/plain
+
+< ./docs/day64-samples/text-renamed.jpg
+--Day64Boundary--
+
+### Empty photo (400, FILE_EMPTY)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="empty.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/empty.jpg
+--Day64Boundary--
+
+### Declared content type does not match the extension (400, FILE_CONTENT_TYPE_NOT_ALLOWED)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="real-photo.png"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/real-photo.png
+--Day64Boundary--
+
+### Assigned courier uploads a private confirmation photo (201)
+POST {{host}}/api/v1/orders/1/confirmation-photo
+Authorization: Bearer {{courierAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="real-photo.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/real-photo.jpg
+--Day64Boundary--
+
+### Read confirmation photo as an order reader (Cache-Control: private, no-store)
+GET {{host}}/api/v1/orders/1/confirmation-photo
+Authorization: Bearer {{courierAccessToken}}
+
+### Oversized photo returns 413 PAYLOAD_TOO_LARGE
+# Run first: $bytes = [byte[]]::new(5MB + 1); [IO.File]::WriteAllBytes('docs/day64-samples/too-large.jpg', $bytes)
+# Clean up after checking: Remove-Item docs/day64-samples/too-large.jpg
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="too-large.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/too-large.jpg
+--Day64Boundary--

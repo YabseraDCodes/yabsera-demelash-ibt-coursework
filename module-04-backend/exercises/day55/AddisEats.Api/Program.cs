@@ -18,6 +18,12 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(options =>
+{
+    // Leave room for a five-megabyte photo and its multipart fields.
+    options.Limits.MaxRequestBodySize = 6 * 1024 * 1024;
+});
+
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
     ?? throw new InvalidOperationException("JWT settings are missing.");
 
@@ -83,6 +89,8 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
+builder.Services.AddScoped<PhotoService>();
 builder.Services.AddScoped<AuditActionFilter>();
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
@@ -118,6 +126,9 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 
     var (code, status, title, detail) = exception switch
     {
+        BadHttpRequestException badRequest when badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge =>
+            ("PAYLOAD_TOO_LARGE", StatusCodes.Status413PayloadTooLarge,
+                "Request body is too large", "The request body exceeds the allowed size."),
         ArgumentException => ("BAD_ARGUMENT", 400, "Invalid argument", "The request contains an invalid argument."),
         UnauthorizedAccessException => ("FORBIDDEN", 403, "Access denied", "You do not have permission to access this resource."),
         KeyNotFoundException => ("RESOURCE_NOT_FOUND", 404, "Resource not found", "The requested resource was not found."),
@@ -169,6 +180,7 @@ app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
         405 => ("METHOD_NOT_ALLOWED", "Method not allowed", "This HTTP method is not supported for this resource."),
         409 => ("STATE_CONFLICT", "Request conflicts with current state", "The requested change cannot be made in the current state."),
         422 => ("VALUE_INVALID", "Request value is not valid", "The request is understood but cannot be accepted."),
+        413 => ("PAYLOAD_TOO_LARGE", "Request body is too large", "The request body exceeds the allowed size."),
         _ => ("INTERNAL_ERROR", "Server error", "The request could not be completed.")
     };
 
@@ -177,6 +189,8 @@ app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
         ApiProblemDetails.Create(code, status, title, detail, httpContext.Request.Path,
             traceId: httpContext.TraceIdentifier));
 });
+
+app.UseMiddleware<RequestBodyLimitMiddleware>();
 
 app.Map("/admin", adminApp =>
 {
