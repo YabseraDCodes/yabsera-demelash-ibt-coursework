@@ -120,6 +120,20 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+var aiEnabled = builder.Configuration.GetValue<bool>("Ai:Enabled");
+builder.Services.AddSingleton<IComplaintStore, ComplaintStore>();
+builder.Services.AddSingleton<IComplaintQueue, ComplaintQueue>();
+builder.Services.AddHttpClient<HostedAiClient>();
+if (aiEnabled)
+{
+    builder.Services.AddTransient<IAiClient>(services => services.GetRequiredService<HostedAiClient>());
+}
+else
+{
+    builder.Services.AddSingleton<IAiClient, FakeAiClient>();
+}
+builder.Services.AddScoped<ComplaintProcessor>();
+builder.Services.AddHostedService<ComplaintWorker>();
 builder.Services.AddSingleton<IEmailSender, FileEmailSender>();
 builder.Services.AddSingleton<ISmsSender, FileSmsSender>();
 builder.Services.AddSingleton<INotificationPreferenceStore, NotificationPreferenceStore>();
