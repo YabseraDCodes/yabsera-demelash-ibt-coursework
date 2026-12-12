@@ -5,6 +5,21 @@
 @restaurantAccessToken = paste-restaurant-access-token-here
 @courierAccessToken = paste-courier-access-token-here
 
+### Submit a complaint for an order owned by the logged-in customer
+POST {{host}}/api/v1/orders/1/complaints
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "text": "My food arrived late and my number is 0911000101. Delivery address: Bole, House 12."
+}
+
+### The default fake classifier returns Other without calling an AI provider
+### Replace {complaintId} with the ID returned by the complaint request
+GET {{host}}/api/v1/orders/1/complaints/{complaintId}
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
 ### Log in with the seeded customer, then copy both tokens into the variables above
 POST {{host}}/api/v1/auth/login
 Content-Type: application/json
