@@ -22,7 +22,8 @@ public class OrdersController : ControllerBase
         var result = _orderService.GetById(id);
         if (!result.IsSuccess)
         {
-            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path));
+            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path,
+                HttpContext.TraceIdentifier));
         }
 
         return result.Value!.ToDto();
@@ -35,7 +36,7 @@ public class OrdersController : ControllerBase
         if (!result.IsSuccess)
         {
             return StatusCode(result.Error!.Status,
-                ApiProblemDetails.FromError(result.Error, HttpContext.Request.Path));
+                ApiProblemDetails.FromError(result.Error, HttpContext.Request.Path, HttpContext.TraceIdentifier));
         }
 
         var order = result.Value!;
@@ -49,7 +50,7 @@ public class OrdersController : ControllerBase
         if (!result.IsSuccess)
         {
             return StatusCode(result.Error!.Status,
-                ApiProblemDetails.FromError(result.Error, HttpContext.Request.Path));
+                ApiProblemDetails.FromError(result.Error, HttpContext.Request.Path, HttpContext.TraceIdentifier));
         }
 
         return NoContent();

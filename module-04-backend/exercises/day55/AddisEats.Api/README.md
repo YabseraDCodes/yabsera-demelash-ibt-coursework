@@ -25,7 +25,7 @@ An order for restaurant 1 with menu item 11, quantity 1, has a subtotal of 420 E
 
 | Check | Accepted | Rejected |
 |---|---|---|
-| Ethiopian mobile | `0911000001`, `07110000001`, `+251911000001`, `+251711000001` | `06110000001`, `0911000000`, `+251611000001`, `abc` |
+| Ethiopian mobile | `0911000001`, `0711000001`, `+251911000001`, `+251711000001` | `06110000001`, `0911000000`, `+251611000001`, `abc` |
 | ETB amount | `480.50` | `0`, `-1`, `480.505` |
 | Scheduled order | `isScheduled: true` and a `scheduledFor` value | `isScheduled: true` without `scheduledFor` |
 
@@ -88,3 +88,35 @@ The middleware also maps a `PaymentDeclinedException` to 402, but this API does 
 - `Services/OrderService.cs`: checks restaurant and menu rules, calculates totals, and returns service errors.
 - `Program.cs`: formats model validation failures and handles unexpected exceptions with a trace ID.
 - `AddisEats.Api.http`: includes example requests for the new validation and service responses.
+
+## Day 59 — Middleware and filters
+
+The middleware classes are in `Middleware`. Each conventional middleware receives only the `RequestDelegate` and logger it needs in its constructor; no scoped service is captured there.
+
+- `CorrelationIdMiddleware` reuses a non-empty `X-Correlation-Id` request header or makes a new ID, sets `TraceIdentifier`, returns the ID in the response header, and adds it to the logging scope. Error ProblemDetails responses also include that ID as `traceId`.
+- `RequestTimingMiddleware` logs method, path, status and elapsed milliseconds after the next part of the pipeline completes. It logs at Warning when the request takes more than 1000 ms and Information otherwise.
+- `ApiKeyMiddleware` ends the request with a 401 ProblemDetails response if `X-Api-Key` is absent. It is used only for the `/admin` Map branch. This is a learning example: the branch checks that the header exists; it does not validate a secret.
+- `AuditActionFilter` logs the action name and its bound arguments before the restaurant-by-id action, then logs its response status. It is a filter because it needs MVC action information and arguments that middleware does not receive.
+
+The pipeline in `Program.cs`, from first to last:
+
+1. `UseExceptionHandler` is first so it can catch failures from everything after it and create one generic error body.
+2. `CorrelationIdMiddleware` runs before request logging so downstream logs and error responses have the request ID.
+3. `RequestTimingMiddleware` wraps the rest of the pipeline and records the resulting status and elapsed time.
+4. Swagger runs only in Development and handles its own paths before the API endpoints.
+5. `UseHttpsRedirection` redirects HTTP requests when an HTTPS endpoint is configured.
+6. Static files are not served by this API, so `UseStaticFiles` is shown as a commented position only.
+7. CORS is not configured in this API, so there is no active CORS middleware or localhost origin policy.
+8. `UseRouting` selects the endpoint before the future endpoint-specific components.
+9. Rate limiting, authentication, and authorization are left commented in the positions reserved for Days 63, 61, and 62; their services and protected endpoints are not part of Day 59.
+10. `UseStatusCodePages` creates ProblemDetails when an endpoint returns an empty error status.
+11. `Map("/admin", ...)` creates a separate branch: the API-key middleware can short-circuit missing-header requests before the branch endpoint runs.
+12. `MapControllers` runs the controller endpoint last.
+
+Try the requests at the top of `AddisEats.Api.http`. A caller-supplied correlation ID should appear as `X-Correlation-Id` in the response, in the timing log scope, and in error bodies. Without the `X-Api-Key` header, `/admin/status` returns 401 and does not return `Admin area`; adding the header lets the branch continue.
+
+### Lifetime and ordering exercises
+
+The code keeps the safe convention-middleware pattern: a scoped dependency belongs in `InvokeAsync`, not a constructor that is created once for the application. This API does not currently have a suitable scoped per-request state service to demonstrate the unsafe version with two simultaneous orders; adding one solely to create the bug would be extra application behavior. No scoped service is injected into these middleware constructors.
+
+There is no authentication setup or protected endpoint yet. The reversed authentication/authorization experiment depends on those later-day pieces, so the actual order remains correct and the future calls remain commented. No authentication feature was added early just to create an artificial result.

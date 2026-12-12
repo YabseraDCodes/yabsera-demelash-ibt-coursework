@@ -1,6 +1,8 @@
 using AddisEats.Api.Services;
 using AddisEats.Api.Common;
 using AddisEats.Api.Models;
+using AddisEats.Api.Filters;
+using AddisEats.Api.Middleware;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Diagnostics;
 using System.Text.Json;
@@ -19,6 +21,7 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<AuditActionFilter>();
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.InvalidModelStateResponseFactory = context =>
@@ -31,7 +34,8 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 
         var problem = ApiProblemDetails.Create(
             "VALIDATION_FAILED", 400, "One or more validation errors occurred.",
-            "The request could not be read.", context.HttpContext.Request.Path, errors);
+            "The request could not be read.", context.HttpContext.Request.Path, errors,
+            context.HttpContext.TraceIdentifier);
 
         return new BadRequestObjectResult(problem);
     };
@@ -47,7 +51,8 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
         return;
     }
 
-    app.Logger.LogError(exception, "Request failed at {Path}", context.Request.Path);
+    app.Logger.LogError(exception, "Request failed at {Path} with correlation id {CorrelationId}",
+        context.Request.Path, context.TraceIdentifier);
 
     var (code, status, title, detail) = exception switch
     {
@@ -61,20 +66,31 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 
     context.Response.StatusCode = status;
     context.Response.ContentType = "application/problem+json";
-    var problem = ApiProblemDetails.Create(code, status, title, detail, context.Request.Path);
-    problem.Extensions["traceId"] = context.TraceIdentifier;
+    var problem = ApiProblemDetails.Create(code, status, title, detail,
+        context.Request.Path, traceId: context.TraceIdentifier);
     await context.Response.WriteAsJsonAsync(problem);
 }));
+
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<RequestTimingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-else
-{
-    app.UseHttpsRedirection();
-}
+app.UseHttpsRedirection();
+
+// This API does not currently serve static files or configure a CORS policy.
+// app.UseStaticFiles();
+// app.UseCors("frontend");
+
+app.UseRouting();
+
+// Add these after their lessons introduce the required services.
+// app.UseRateLimiter();
+// app.UseAuthentication();
+// app.UseAuthorization();
 
 app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
 {
@@ -95,7 +111,14 @@ app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
 
     httpContext.Response.ContentType = "application/problem+json";
     await httpContext.Response.WriteAsJsonAsync(
-        ApiProblemDetails.Create(code, status, title, detail, httpContext.Request.Path));
+        ApiProblemDetails.Create(code, status, title, detail, httpContext.Request.Path,
+            traceId: httpContext.TraceIdentifier));
+});
+
+app.Map("/admin", adminApp =>
+{
+    adminApp.UseMiddleware<ApiKeyMiddleware>();
+    adminApp.Run(async context => await context.Response.WriteAsync("Admin area"));
 });
 
 app.MapControllers();
