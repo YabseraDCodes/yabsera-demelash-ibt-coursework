@@ -1,16 +1,49 @@
 using AddisEats.Api.Services;
+using AddisEats.Api.Data;
 using AddisEats.Api.Common;
 using AddisEats.Api.Models;
 using AddisEats.Api.Filters;
 using AddisEats.Api.Middleware;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using System.Text;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
+    ?? throw new InvalidOperationException("JWT settings are missing.");
+
+var signingKey = Encoding.UTF8.GetBytes(jwt.SigningKey);
+if (signingKey.Length < 32)
+{
+    throw new InvalidOperationException("The JWT signing key must be at least 32 bytes long.");
+}
+
+UserData.Seed();
+builder.Services.AddSingleton(jwt);
+builder.Services.AddScoped<TokenService>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(signingKey)
+        };
+    });
+builder.Services.AddAuthorization();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -104,10 +137,8 @@ else
 
 app.UseRouting();
 
-// Add these after their lessons introduce the required services.
-// app.UseRateLimiter();
-// app.UseAuthentication();
-// app.UseAuthorization();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
 {
@@ -134,6 +165,16 @@ app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
 
 app.Map("/admin", adminApp =>
 {
+    adminApp.Use(async (context, next) =>
+    {
+        if (context.User.Identity?.IsAuthenticated != true)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        await next();
+    });
     adminApp.UseMiddleware<ApiKeyMiddleware>();
     adminApp.Run(async context => await context.Response.WriteAsync("Admin area"));
 });
