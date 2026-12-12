@@ -6,7 +6,7 @@ public static class RestaurantData
 {
     public static List<Restaurant> Restaurants = new List<Restaurant>
     {
-        new Restaurant { Id = 1, Name = "Kategna", Area = "Bole", DeliveryFeeEtb = 35m, OwnerPhone = "+251911000001", CommissionRate = 0.12m, Menu = CreateMenu(1) },
+        new Restaurant { Id = 1, Name = "Kategna", Area = "Bole", DeliveryFeeEtb = 35m, OwnerPhone = "+251911000001", OwnerUserId = 2, CommissionRate = 0.12m, Menu = CreateMenu(1) },
         new Restaurant { Id = 2, Name = "Yod Abyssinia", Area = "Bole", DeliveryFeeEtb = 45m, OwnerPhone = "+251911000002", CommissionRate = 0.14m, Menu = CreateMenu(2) },
         new Restaurant { Id = 3, Name = "2000 Habesha", Area = "Bole", DeliveryFeeEtb = 30m, OwnerPhone = "+251911000003", CommissionRate = 0.11m, Menu = CreateMenu(3) },
         new Restaurant { Id = 4, Name = "Sishu", Area = "Bole", DeliveryFeeEtb = 40m, OwnerPhone = "+251911000004", CommissionRate = 0.13m, Menu = CreateMenu(4) },

@@ -18,6 +18,7 @@ public static class UserData
         AddSeedUser("Almaz Bekele", "+251911000101", "Customer123!", "Customer");
         AddSeedUser("Fikru Tesfaye", "+251911000102", "Restaurant123!", "Restaurant");
         AddSeedUser("Selamawit Girma", "+251911000103", "Courier123!", "Courier");
+        AddSeedUser("Dawit Hailu", "+251911000104", "Dawit123!", "Customer");
     }
 
     public static User? FindByPhone(string phone)

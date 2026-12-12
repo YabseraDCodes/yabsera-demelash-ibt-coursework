@@ -187,15 +187,17 @@ The Day 61 work adds registration and login with `PasswordHasher<User>`, short-l
 | `POST /api/v1/auth/logout` | Refresh token | 204; revokes that refresh token |
 | `POST /api/v1/auth/change-password` | Bearer token | 204; updates the password hash and revokes all refresh tokens for the user |
 | `/api/v1/orders/*` | Bearer token | Order actions return 401 when the token is missing or invalid |
-| `/api/v1/restaurants/*` | Public | Existing restaurant and menu routes |
+| Restaurant/menu browse | Public | Browse actions remain available without a token |
+| Menu create/edit | Restaurant owner | The caller must own the restaurant; updates also need the verified claim |
 
-Three sample accounts are seeded at startup. Their passwords are hashed before they are stored:
+Four sample accounts are seeded at startup. Their passwords are hashed before they are stored:
 
 | Role | Phone | Password |
 |---|---|---|
 | Customer | `+251911000101` | `Customer123!` |
 | Restaurant | `+251911000102` | `Restaurant123!` |
 | Courier | `+251911000103` | `Courier123!` |
+| Customer | `+251911000104` | `Dawit123!` |
 
 The decoded access token has these claims:
 
@@ -218,7 +220,7 @@ This project keeps users and refresh tokens in memory, matching the existing in-
 ### Day 61 files
 
 - `Models/User.cs`, `Models/RefreshToken.cs`, and `Models/JwtOptions.cs` hold the account, refresh-token and JWT settings data.
-- `Data/UserData.cs` seeds three accounts with framework-hashed passwords and looks them up for login.
+- `Data/UserData.cs` seeds four accounts with framework-hashed passwords and looks them up for login.
 - `Data/RefreshTokenData.cs` stores refresh tokens in memory and revokes a user's token chain after reuse.
 - `Models/Dtos/AuthDtos.cs` defines the register, login, refresh and response JSON shapes.
 - `Services/TokenService.cs` creates signed access tokens and random refresh tokens.
@@ -226,3 +228,25 @@ This project keeps users and refresh tokens in memory, matching the existing in-
 - `Program.cs` validates JWT settings, enables bearer authentication and places the authentication middleware after routing.
 - `Controllers/OrdersController.cs` requires a valid bearer token and documents 401 responses.
 - `AddisEats.Api.http` shows login, authorized and unauthorized requests, token rotation and logout.
+
+## Day 62 — Authorization and protected routes
+
+The API now has a fallback authorization policy, so routes require a signed-in user unless an action is marked `[AllowAnonymous]`. Restaurant browsing and menu reading stay public. Missing or invalid bearer tokens receive 401; a signed-in user who fails a role or ownership check receives 403. Order lookups return 404 before checking ownership, so an unknown order is not confused with a known order the caller cannot access.
+
+`Authorization/OrderOperations.cs` names the order actions checked by the handlers. `OrderOwnerHandler`, `RestaurantOrderHandler`, and `CourierOrderHandler` check the seeded customer's ownership, restaurant ownership, and courier assignment. The `RestaurantOwnerHandler` checks that a restaurant account owns the restaurant resource. Restaurant menu updates require the `VerifiedRestaurant` policy (Restaurant role and `verified=true` claim); menu creation uses the Restaurant role in the exercise and the same verified policy in the capstone. Menu changes are available at `POST /api/v1/restaurants/{id}/menu` and `PUT /api/v1/restaurants/{id}/menu/{menuItemId}`.
+
+### Permission matrix
+
+| Action | Customer | Restaurant | Courier |
+|---|---|---|---|
+| Browse restaurants and menus | Allowed | Allowed | Allowed |
+| Place order | Allowed | Forbidden | Forbidden |
+| Read order | Own orders | Orders for own restaurant | Assigned orders |
+| Cancel order | Own orders | Orders for own restaurant | Forbidden |
+| Update status | No status route in this exercise | No status route in this exercise | No status route in this exercise |
+| Create or edit menu item | Forbidden | Own restaurant only | Forbidden |
+| View payment details | Own orders | Orders for own restaurant | Forbidden; payment fields are omitted |
+
+The exercise does not have a status-update endpoint, so that matrix row is intentionally not implemented there. The capstone has `PATCH /api/v1/orders/{id}/status`: the restaurant may update orders for its restaurant and the assigned courier may update their order. Customers cannot update status. Order payment details are part of the order response; there is no separate payment endpoint.
+
+The seeded orders are ID 1 (Customer 1, Restaurant 1, assigned Courier 3) and ID 2 (Customer 4, Restaurant 2, not assigned). The `.http` file has login requests for the customer, Dawit, restaurant owner, and courier. Copy each access token into its variable before trying the corresponding ownership checks. It includes expected 401, 403, 404, and successful access examples, plus restaurant menu create/update requests.

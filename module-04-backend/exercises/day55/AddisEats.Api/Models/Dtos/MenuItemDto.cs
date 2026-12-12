@@ -1,5 +1,8 @@
 namespace AddisEats.Api.Models.Dtos;
 
+using AddisEats.Api.Validation;
+using System.ComponentModel.DataAnnotations;
+
 /// <summary>A menu item and its current restaurant price.</summary>
 public class MenuItemDto
 {
@@ -17,5 +20,19 @@ public class MenuItemDto
 
     /// <summary>The price in Ethiopian birr.</summary>
     /// <example>420</example>
+    public decimal PriceEtb { get; set; }
+}
+
+public class MenuItemRequest
+{
+    [Required]
+    [StringLength(80, MinimumLength = 2)]
+    public string? Name { get; set; }
+
+    [Required]
+    [StringLength(40, MinimumLength = 2)]
+    public string? Category { get; set; }
+
+    [EtbAmount]
     public decimal PriceEtb { get; set; }
 }

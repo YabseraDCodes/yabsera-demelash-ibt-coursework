@@ -9,15 +9,32 @@ namespace AddisEats.Api.Services;
 public class OrderService : IOrderService
 {
     private readonly ILogger<OrderService> _logger;
-    private static readonly List<Order> Orders = new();
-    private static int _nextId = 1;
+    private static readonly List<Order> Orders = new()
+    {
+        new Order
+        {
+            Id = 1, CustomerId = 1, RestaurantId = 1, CourierId = 3,
+            Area = "Bole", Phone = "+251911000101",
+            Items = new List<OrderItem> { new OrderItem { MenuItemId = 11, Name = "Doro wot", Qty = 1, PriceEtb = 420m } },
+            SubtotalEtb = 420m, DeliveryFeeEtb = 35m, TotalEtb = 455m,
+            Status = OrderStatus.Preparing
+        },
+        new Order
+        {
+            Id = 2, CustomerId = 4, RestaurantId = 2,
+            Area = "Bole", Phone = "+251911000104",
+            Items = new List<OrderItem> { new OrderItem { MenuItemId = 21, Name = "Doro wot", Qty = 1, PriceEtb = 420m } },
+            SubtotalEtb = 420m, DeliveryFeeEtb = 45m, TotalEtb = 465m
+        }
+    };
+    private static int _nextId = 3;
 
     public OrderService(ILogger<OrderService> logger)
     {
         _logger = logger;
     }
 
-    public Result<Order> Place(CreateOrderRequest request)
+    public Result<Order> Place(CreateOrderRequest request, int customerId)
     {
         var restaurant = RestaurantData.Restaurants.FirstOrDefault(item => item.Id == request.RestaurantId);
         if (restaurant == null)
@@ -73,6 +90,7 @@ public class OrderService : IOrderService
         var order = new Order
         {
             Id = _nextId,
+            CustomerId = customerId,
             RestaurantId = restaurant.Id,
             Area = request.Area!,
             Phone = request.Phone!,

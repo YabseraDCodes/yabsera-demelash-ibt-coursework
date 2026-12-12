@@ -3,6 +3,8 @@ using AddisEats.Api.Models;
 using AddisEats.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using AddisEats.Api.Authorization;
+using System.Security.Claims;
 
 namespace AddisEats.Api.Controllers;
 
@@ -12,10 +14,12 @@ namespace AddisEats.Api.Controllers;
 public class OrdersController : ControllerBase
 {
     private readonly IOrderService _orderService;
+    private readonly IAuthorizationService _authorizationService;
 
-    public OrdersController(IOrderService orderService)
+    public OrdersController(IOrderService orderService, IAuthorizationService authorizationService)
     {
         _orderService = orderService;
+        _authorizationService = authorizationService;
     }
 
     /// <summary>Get the details of a placed order.</summary>
@@ -25,9 +29,10 @@ public class OrdersController : ControllerBase
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(OrderDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
-    public ActionResult<OrderDto> GetById(int id)
+    public async Task<ActionResult<OrderDto>> GetById(int id)
     {
         var result = _orderService.GetById(id);
         if (!result.IsSuccess)
@@ -36,7 +41,15 @@ public class OrdersController : ControllerBase
                 HttpContext.TraceIdentifier));
         }
 
-        return result.Value!.ToDto();
+        var order = result.Value!;
+        var canRead = await _authorizationService.AuthorizeAsync(User, order, OrderOperations.Read);
+        if (!canRead.Succeeded)
+        {
+            return Forbid();
+        }
+
+        var canViewPayment = await _authorizationService.AuthorizeAsync(User, order, OrderOperations.ViewPayment);
+        return order.ToDto(canViewPayment.Succeeded);
     }
 
     /// <summary>Place a new order for delivery.</summary>
@@ -47,8 +60,10 @@ public class OrdersController : ControllerBase
     /// <response code="409">The restaurant is closed.</response>
     /// <response code="422">The delivery area, menu selection, or calculated amount is not accepted.</response>
     [HttpPost]
+    [Authorize(Roles = "Customer")]
     [ProducesResponseType(typeof(OrderDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -56,7 +71,13 @@ public class OrdersController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public ActionResult<OrderDto> Create([FromBody] CreateOrderRequest request)
     {
-        var result = _orderService.Place(request);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userId, out var customerId))
+        {
+            return Forbid();
+        }
+
+        var result = _orderService.Place(request, customerId);
         if (!result.IsSuccess)
         {
             return StatusCode(result.Error!.Status,
@@ -74,10 +95,25 @@ public class OrdersController : ControllerBase
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
+        var orderResult = _orderService.GetById(id);
+        if (!orderResult.IsSuccess)
+        {
+            return NotFound(ApiProblemDetails.FromError(orderResult.Error!, HttpContext.Request.Path,
+                HttpContext.TraceIdentifier));
+        }
+
+        var canCancel = await _authorizationService.AuthorizeAsync(
+            User, orderResult.Value!, OrderOperations.Cancel);
+        if (!canCancel.Succeeded)
+        {
+            return Forbid();
+        }
+
         var result = _orderService.Delete(id);
         if (!result.IsSuccess)
         {
