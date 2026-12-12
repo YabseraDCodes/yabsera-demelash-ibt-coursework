@@ -174,3 +174,55 @@ All error bodies use ProblemDetails; model validation includes the `errors` fiel
 The Swagger page is available at `http://localhost:5045/swagger` while running in Development. The machine-readable document is at `http://localhost:5045/swagger/v1/swagger.json`; the generated copy is committed as `docs/openapi.json` for import into tools such as Postman. Swagger gets its title and description from `Program.cs`, endpoint summaries and response explanations from XML comments, examples from DTO properties, and response shapes from `ProducesResponseType` attributes.
 
 The comments in `AddisEats.Api.csproj` turn on XML output and suppress only warning 1591 for undocumented public members. Each action lists the success and expected error response types it can return. The API controllers provide the Swagger groups `Orders`, `Restaurants`, and `RestaurantMenu` from their controller names.
+
+## Day 61 — Authentication with JWT
+
+The Day 61 work adds registration and login with `PasswordHasher<User>`, short-lived JWT access tokens, and rotating opaque refresh tokens. Order routes now require a bearer token. Restaurant browsing remains public. The existing `/admin` exercise branch still uses its Day 59 API-key check.
+
+| Method and path | Access | Result |
+|---|---|---|
+| `POST /api/v1/auth/register` | Public | 201; returns account details without a password or hash |
+| `POST /api/v1/auth/login` | Public | 200; returns a 15-minute access token and 14-day refresh token |
+| `POST /api/v1/auth/refresh` | Refresh token | 200 with a new pair; the old refresh token is revoked |
+| `POST /api/v1/auth/logout` | Refresh token | 204; revokes that refresh token |
+| `POST /api/v1/auth/change-password` | Bearer token | 204; updates the password hash and revokes all refresh tokens for the user |
+| `/api/v1/orders/*` | Bearer token | Order actions return 401 when the token is missing or invalid |
+| `/api/v1/restaurants/*` | Public | Existing restaurant and menu routes |
+
+Three sample accounts are seeded at startup. Their passwords are hashed before they are stored:
+
+| Role | Phone | Password |
+|---|---|---|
+| Customer | `+251911000101` | `Customer123!` |
+| Restaurant | `+251911000102` | `Restaurant123!` |
+| Courier | `+251911000103` | `Courier123!` |
+
+The decoded access token has these claims:
+
+| Claim | What it says | Safe for this customer to see? |
+|---|---|---|
+| `sub` | The user's stable ID | Yes; it is an identifier, not account contact information. |
+| `jti` | A unique ID for this token | Yes; it does not reveal profile details. |
+| `name` | The account display name | Yes; the token belongs to that account. |
+| `role` | The account role | Yes; it is needed for later authorization exercises. |
+| `exp` | When this access token expires | Yes; it is not secret. |
+| `iss` | `addiseats-api` | Yes; this identifies the issuer. |
+| `aud` | `addiseats-clients` | Yes; this identifies the intended clients. |
+
+There is no phone number, address or password in the token. Reusing a revoked refresh token revokes the user's active refresh tokens. Changing the password also revokes every refresh token for that user. Logging out revokes the refresh token; the access token can still work until its 15-minute expiry.
+
+The manual Day 61 checks returned 200 for login, 401 for an order request without a token, and 404 for a valid-token order lookup because no order with that ID existed. Registration returned 201 without a password or hash. Refresh returned 200; replaying the old token returned 401 and also invalidated the replacement. Logout returned 204; the access token remained accepted briefly afterward.
+
+This project keeps users and refresh tokens in memory, matching the existing in-memory API. They reset when the app restarts. The signing key in `appsettings.json` is temporary local exercise configuration and must be moved to secret storage in Day 63. Replace the placeholder values at the top of the `.http` file with tokens copied from the login and refresh responses before sending protected requests.
+
+### Day 61 files
+
+- `Models/User.cs`, `Models/RefreshToken.cs`, and `Models/JwtOptions.cs` hold the account, refresh-token and JWT settings data.
+- `Data/UserData.cs` seeds three accounts with framework-hashed passwords and looks them up for login.
+- `Data/RefreshTokenData.cs` stores refresh tokens in memory and revokes a user's token chain after reuse.
+- `Models/Dtos/AuthDtos.cs` defines the register, login, refresh and response JSON shapes.
+- `Services/TokenService.cs` creates signed access tokens and random refresh tokens.
+- `Controllers/AuthController.cs` handles register, login, refresh, logout and password changes.
+- `Program.cs` validates JWT settings, enables bearer authentication and places the authentication middleware after routing.
+- `Controllers/OrdersController.cs` requires a valid bearer token and documents 401 responses.
+- `AddisEats.Api.http` shows login, authorized and unauthorized requests, token rotation and logout.

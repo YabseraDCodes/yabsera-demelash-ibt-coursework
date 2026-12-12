@@ -1,4 +1,16 @@
 @host = http://localhost:5045
+@accessToken = paste-access-token-here
+@refreshToken = paste-refresh-token-here
+
+### Log in with the seeded customer, then copy both tokens into the variables above
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "+251911000101",
+  "password": "Customer123!"
+}
+
 
 ### Correlation id is returned in the header
 GET {{host}}/api/v1/restaurants
@@ -64,6 +76,7 @@ Accept: application/json
 
 ### Create an order (201 with a Location header)
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 X-Correlation-Id: day60-exercise-order
 
@@ -79,60 +92,124 @@ X-Correlation-Id: day60-exercise-order
 
 ### Read the first created order
 GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{accessToken}}
 Accept: application/json
 
 ### Delete an order (204 with no response body)
 DELETE {{host}}/api/v1/orders/1
+Authorization: Bearer {{accessToken}}
 Accept: application/json
 
 ### Bad restaurant id type (400 model binding)
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "restaurantId": "one", "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
 
 ### Invalid phone (400 validation)
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "restaurantId": 1, "area": "Bole", "phone": "12345", "items": [{ "menuItemId": 11, "qty": 1 }] }
 
 ### Scheduled order without a time (400 cross-field validation)
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }], "isScheduled": true }
 
 ### Restaurant does not exist (404)
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "restaurantId": 9999, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 99991, "qty": 1 }] }
 
 ### Restaurant is closed (409)
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "restaurantId": 12, "area": "Megenagna", "phone": "0911000001", "items": [{ "menuItemId": 121, "qty": 1 }] }
 
 ### Unsupported delivery area (422)
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "restaurantId": 1, "area": "Mercury", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
 
 ### Menu item belongs to another restaurant (422)
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 21, "qty": 1 }] }
 
 ### Customer supplied total is ignored because it is not a request property
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 14, "qty": 1 }], "totalEtb": 1 }
 
 ### Missing order (404)
 GET {{host}}/api/v1/orders/9999
+Authorization: Bearer {{accessToken}}
 Accept: application/json
+
+### Register a customer (201, no password or hash in the response)
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Sample Customer",
+  "phone": "0912345678",
+  "password": "Practice123!"
+}
+
+### Request an order without a token (401)
+GET {{host}}/api/v1/orders/1
+Accept: application/json
+
+### Refresh the pair; replace both variables with the new values returned
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### Replay the old refresh token after rotation (401; revokes the user token chain)
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "replace-with-the-old-refresh-token"
+}
+
+### Log out using the current refresh token (204)
+POST {{host}}/api/v1/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### The current access token still works briefly after logout
+GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Change password; this revokes all refresh tokens for the signed-in user
+POST {{host}}/api/v1/auth/change-password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "Customer123!",
+  "newPassword": "Customer1234!"
+}
