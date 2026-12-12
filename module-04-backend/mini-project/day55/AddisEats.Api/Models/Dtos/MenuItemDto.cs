@@ -21,6 +21,9 @@ public class MenuItemDto
     /// <summary>The price in Ethiopian birr.</summary>
     /// <example>420</example>
     public decimal PriceEtb { get; set; }
+
+    /// <summary>The public photo endpoint, when this item has a photo.</summary>
+    public string? PhotoUrl { get; set; }
 }
 
 public class MenuItemRequest

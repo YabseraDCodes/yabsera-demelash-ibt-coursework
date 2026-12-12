@@ -1,6 +1,6 @@
-# AddisEats API — Capstone Week 12
+# AddisEats API — Capstone Week 14
 
-This is the separate Day 55 capstone API continued through Day 58. It has its own in-memory restaurant data and services; it does not use the exercise project.
+This is the separate Day 55 capstone API continued through Day 64. It has its own in-memory restaurant data and services; it does not use the exercise project.
 
 Run with `dotnet run`. The HTTP profile uses `http://localhost:5260`; Swagger is at `http://localhost:5260/swagger`.
 
@@ -15,6 +15,24 @@ Run with `dotnet run`. The HTTP profile uses `http://localhost:5260`; Swagger is
 | `POST /api/v1/orders` | Create an order | 201 and Location | 400 validation, 404 missing restaurant, 409 closed restaurant, 422 invalid menu selection |
 | `PATCH /api/v1/orders/{id:int}/status` | Change order status | 200 | 400 invalid status, 404 order missing |
 | `DELETE /api/v1/orders/{id:int}` | Cancel an order | 204 | 404 order missing, 409 if delivered |
+| `POST /api/v1/menu-items/{id:int}/photo` | Restaurant owner uploads or replaces a menu photo | 201 and Location | 400 invalid file, 401/403 access, 404 menu item missing, 413 too large |
+| `GET /api/v1/menu-items/{id:int}/photo` | Read a public menu photo | 200 and image bytes | 404 photo missing |
+| `POST /api/v1/orders/{id:int}/confirmation-photo` | Assigned courier uploads or replaces delivery evidence | 201 and Location | 400 invalid file, 401/403 access, 404 order missing, 413 too large |
+| `GET /api/v1/orders/{id:int}/confirmation-photo` | Read evidence when authorized to read the order | 200 and image bytes | 401/403 access, 404 photo missing |
+
+## Day 64 file uploads
+
+The two photo routes are part of this capstone API. Menu photos can be read publicly and use `Cache-Control: public, max-age=604800`. Confirmation photos require the same order access check as order details and use `Cache-Control: private, no-store`.
+
+Only JPEG (`.jpg`/`.jpeg`), PNG, and WebP files are accepted. The API checks the file extension, the multipart content type, and the bytes at the start of the file. Each photo is limited to 5 MB. A text file renamed to `.jpg` is rejected. The original file name is saved as display information; the disk file name is a random GUID.
+
+Files are stored outside the project and web root at `%LOCALAPPDATA%\\AddisEats\\Uploads`. The folder is created when the first photo is saved. The API does not expose that physical path. Replacing a menu or confirmation photo removes the previous file after the new file has been saved. Photo references are held in the capstone's in-memory data, so they reset when the process restarts; this matches the current in-memory project and is not durable storage.
+
+`AddisEats.Api.http` has multipart requests for valid and invalid files. The small JPEG, PNG, renamed-text, and empty samples are under `docs/day64-samples`. The upload code reads the signature and resets the stream to position zero before saving it. During the exercise, leaving out that reset makes the stored image start after the signature bytes; restoring the position before saving fixes the corrupted image.
+
+To try the oversized request example, run the PowerShell command in the `.http` file to create `docs/day64-samples/too-large.jpg`, send the request, then run its cleanup command.
+
+Photo validation error codes are `FILE_REQUIRED`, `FILE_EMPTY`, `FILE_TOO_LARGE`, `FILE_EXTENSION_NOT_ALLOWED`, `FILE_CONTENT_TYPE_NOT_ALLOWED`, and `FILE_SIGNATURE_INVALID`. Missing photos return `PHOTO_NOT_FOUND`. The request-size middleware keeps the Day 63 default body limit for other routes and applies the 5 MB endpoint limit to photo uploads; a request rejected at the server boundary returns the generic `PAYLOAD_TOO_LARGE` ProblemDetails response.
 
 ## Capstone Week 12 validation and errors
 

@@ -23,7 +23,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.Limits.MaxRequestBodySize = 2 * 1024 * 1024;
+    // Leave room for one five-megabyte image and its multipart form fields.
+    options.Limits.MaxRequestBodySize = 6 * 1024 * 1024;
     options.AddServerHeader = false;
 });
 
@@ -143,6 +144,8 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
+builder.Services.AddScoped<PhotoService>();
 builder.Services.AddScoped<AuditActionFilter>();
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
@@ -215,6 +218,8 @@ app.UseHttpsRedirection();
 // app.UseStaticFiles();
 
 app.UseRouting();
+
+app.UseMiddleware<RequestBodyLimitMiddleware>();
 app.UseCors("Frontend");
 
 app.UseStatusCodePages(async (StatusCodeContext statusContext) =>

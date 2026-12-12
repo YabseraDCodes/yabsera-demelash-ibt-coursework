@@ -49,6 +49,17 @@ public class RestaurantService : IRestaurantService
         return Result<List<MenuItem>>.Ok(menu);
     }
 
+    public Result<MenuItem> GetMenuItem(int menuItemId)
+    {
+        var menuItem = RestaurantData.Restaurants
+            .SelectMany(restaurant => restaurant.Menu)
+            .FirstOrDefault(item => item.Id == menuItemId);
+
+        return menuItem == null
+            ? Result<MenuItem>.Fail("MENU_ITEM_NOT_FOUND", "The menu item was not found.", 404)
+            : Result<MenuItem>.Ok(menuItem);
+    }
+
     public Result<MenuItem> AddMenuItem(int restaurantId, MenuItemRequest request)
     {
         var restaurant = GetById(restaurantId);
