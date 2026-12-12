@@ -192,7 +192,7 @@ There is no phone number, address or password in the token. Reusing a revoked re
 
 The manual Day 61 checks returned 200 for login, 401 for an order request without a token, and 404 for a valid-token order lookup because no order with that ID existed. Registration returned 201 without a password or hash. Refresh returned 200; replaying the old token returned 401 and also invalidated the replacement. Logout returned 204; the access token remained accepted briefly afterward. In this capstone, `/admin/status` returned 401 with only the API key or only the JWT, and 200 when both were present.
 
-This project keeps users and refresh tokens in memory, matching the existing in-memory API. They reset when the app restarts. The signing key in `appsettings.json` is temporary local capstone configuration and must be moved to secret storage in Day 63. Replace the placeholder values at the top of the `.http` file with tokens copied from the login and refresh responses before sending protected requests.
+This project keeps users and refresh tokens in memory, matching the existing in-memory API. They reset when the app restarts. The signing key is stored in local .NET user secrets for Development; production must provide `Jwt__SigningKey` as an environment variable. The previous Day 61 key was rotated after being committed. Replace the placeholder values at the top of the `.http` file with tokens copied from the login and refresh responses before sending protected requests.
 
 ### Day 61 files
 
@@ -227,3 +227,22 @@ The API now has a fallback authorization policy, so routes require a signed-in u
 The exercise does not have a status-update endpoint, so that matrix row is intentionally not implemented there. The capstone has `PATCH /api/v1/orders/{id}/status`: the restaurant may update orders for its restaurant and the assigned courier may update their order. Customers cannot update status. Order payment details are part of the order response; there is no separate payment endpoint.
 
 The seeded orders are ID 1 (Customer 1, Restaurant 1, assigned Courier 3) and ID 2 (Customer 4, Restaurant 2, not assigned). The `.http` file has login requests for the customer, Dawit, restaurant owner, and courier. Copy each access token into its variable before trying the corresponding ownership checks. It includes expected 401, 403, 404, and successful access examples, plus restaurant menu create/update requests.
+
+## Day 63 — API security
+
+All eight Day 63 exercises and the Week 13 capstone apply to this existing capstone API. No new API project was added. `SECURITY.md` records the six threat-model answers from the starting code and the evidence to collect while checking the fixes.
+
+- `SecurityHeadersMiddleware` adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and an API Content Security Policy, and removes the `Server` response header. The Development Swagger UI is excluded from the API-only CSP so its scripts and styles continue to work.
+- `Program.cs` caps request bodies at 2 MB, disables Kestrel's `Server` header, enables HTTPS redirection and HSTS outside Development, and applies the named `Frontend` CORS policy before authentication.
+- `Cors:AllowedOrigins` is read from configuration. Production allows `https://addiseats.et`; Development also allows the learning material's `http://localhost:5173` origin. The frontend itself was not accessed as part of this work.
+- Login allows 5 attempts per minute per client IP. Order endpoints allow 10 per minute per authenticated user, with an IP fallback. A rejected request returns 429 and `Retry-After: 60`.
+- Order requests accept at most 50 items, restaurant area filters accept at most 20 values, and page size remains limited to 100.
+- The JWT key is now local user-secret configuration for Development and must be supplied as `Jwt__SigningKey` in Production. The old Day 61 key was rotated; it remains in existing Git history, which was not rewritten.
+- `AddisEats.Api.http` includes CORS preflight, over-posting, paging, collection-size, and rate-limit checks. The 10 MB request-body check can be sent with PowerShell after starting the API:
+
+```powershell
+$body = '{"phone":"0911000001","password":"Practice123!","extra":"' + ('x' * (10 * 1024 * 1024)) + '"}'
+Invoke-WebRequest -Uri 'http://localhost:5260/api/v1/auth/login' -Method Post -ContentType 'application/json' -Body $body -SkipHttpErrorCheck
+```
+
+This request should be rejected by the 2 MB Kestrel limit. Rate-limit examples need to be sent repeatedly as their comments describe; wait for the one-minute window to reset before continuing with other requests.

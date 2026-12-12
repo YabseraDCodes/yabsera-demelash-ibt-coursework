@@ -11,12 +11,72 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 using System.Text;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 2 * 1024 * 1024;
+    options.AddServerHeader = false;
+});
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? Array.Empty<string>();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .WithMethods("GET", "POST", "PATCH", "DELETE")
+            .WithHeaders("Authorization", "Content-Type")
+            .AllowCredentials();
+    });
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.Headers["Retry-After"] = "60";
+        return ValueTask.CompletedTask;
+    };
+
+    options.AddPolicy("auth", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.AddPolicy("orders", context =>
+    {
+        var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var partitionKey = userId ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
 
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
     ?? throw new InvalidOperationException("JWT settings are missing.");
@@ -118,6 +178,9 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 
     var (code, status, title, detail) = exception switch
     {
+        BadHttpRequestException badRequest when badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge =>
+            ("PAYLOAD_TOO_LARGE", StatusCodes.Status413PayloadTooLarge,
+                "Request body is too large", "The request body exceeds the allowed size."),
         ArgumentException => ("BAD_ARGUMENT", 400, "Invalid argument", "The request contains an invalid argument."),
         UnauthorizedAccessException => ("FORBIDDEN", 403, "Access denied", "You do not have permission to access this resource."),
         KeyNotFoundException => ("RESOURCE_NOT_FOUND", 404, "Resource not found", "The requested resource was not found."),
@@ -133,6 +196,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     await context.Response.WriteAsJsonAsync(problem);
 }));
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestTimingMiddleware>();
 
@@ -143,17 +207,15 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    app.UseHttpsRedirection();
+    app.UseHsts();
 }
 
-// This API does not currently serve static files or configure a CORS policy.
+app.UseHttpsRedirection();
+
 // app.UseStaticFiles();
-// app.UseCors("frontend");
 
 app.UseRouting();
-
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseCors("Frontend");
 
 app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
 {
@@ -169,6 +231,7 @@ app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
         405 => ("METHOD_NOT_ALLOWED", "Method not allowed", "This HTTP method is not supported for this resource."),
         409 => ("STATE_CONFLICT", "Request conflicts with current state", "The requested change cannot be made in the current state."),
         422 => ("VALUE_INVALID", "Request value is not valid", "The request is understood but cannot be accepted."),
+        413 => ("PAYLOAD_TOO_LARGE", "Request body is too large", "The request body exceeds the allowed size."),
         _ => ("INTERNAL_ERROR", "Server error", "The request could not be completed.")
     };
 
@@ -177,6 +240,10 @@ app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
         ApiProblemDetails.Create(code, status, title, detail, httpContext.Request.Path,
             traceId: httpContext.TraceIdentifier));
 });
+
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
 
 app.Map("/admin", adminApp =>
 {

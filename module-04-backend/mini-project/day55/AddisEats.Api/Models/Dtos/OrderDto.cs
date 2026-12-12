@@ -45,6 +45,7 @@ public class OrderDto
 
     /// <summary>The menu items included in the order.</summary>
     /// <example>[{ "menuItemId": 11, "name": "Doro wot", "qty": 1, "priceEtb": 420 }]</example>
+    [MaxLength(50)]
     public List<OrderItemDto> Items { get; set; } = new();
 
     /// <summary>The sum of item prices before delivery.</summary>
@@ -96,6 +97,7 @@ public class CreateOrderRequest : IValidatableObject
     /// <example>[{ "menuItemId": 11, "qty": 1 }]</example>
     [Required(ErrorMessage = "Add at least one menu item.")]
     [MinLength(1, ErrorMessage = "Add at least one menu item.")]
+    [MaxLength(50, ErrorMessage = "An order can have at most 50 menu items.")]
     public List<CreateOrderItemRequest>? Items { get; set; }
 
     /// <summary>Whether this order should be delivered later.</summary>

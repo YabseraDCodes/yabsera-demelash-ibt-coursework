@@ -1,5 +1,7 @@
 namespace AddisEats.Api.Models;
 
+using System.ComponentModel.DataAnnotations;
+
 /// <summary>Filters and paging options for restaurant searches.</summary>
 public class RestaurantQuery
 {
@@ -9,6 +11,7 @@ public class RestaurantQuery
 
     /// <summary>Limit results to one or more Addis Ababa areas.</summary>
     /// <example>Bole,Piassa</example>
+    [MaxLength(20, ErrorMessage = "Choose at most 20 areas.")]
     public List<string> Areas { get; set; } = new();
 
     /// <summary>Only return restaurants with a delivery fee at or below this amount.</summary>

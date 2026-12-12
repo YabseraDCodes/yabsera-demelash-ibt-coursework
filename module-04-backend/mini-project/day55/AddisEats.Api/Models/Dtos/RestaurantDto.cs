@@ -1,5 +1,7 @@
 namespace AddisEats.Api.Models.Dtos;
 
+using System.ComponentModel.DataAnnotations;
+
 /// <summary>Restaurant details that are safe to show to an API client.</summary>
 public class RestaurantDto
 {
@@ -25,6 +27,7 @@ public class RestaurantSearchResponse
 {
     /// <summary>The restaurants on this page.</summary>
     /// <example>[{ "id": 1, "name": "Kategna", "area": "Bole", "deliveryFeeEtb": 35 }]</example>
+    [MaxLength(100)]
     public List<RestaurantDto> Data { get; set; } = new();
 
     /// <summary>The current page number.</summary>

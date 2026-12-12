@@ -350,3 +350,128 @@ Authorization: Bearer {{restaurantAccessToken}}
 Content-Type: application/json
 
 { "name": "Doro wot", "category": "Main", "priceEtb": 420 }
+### Read the API security headers
+GET {{host}}/api/v1/restaurants
+Accept: application/json
+
+### Browser preflight from the configured development origin (204 with allow headers)
+OPTIONS {{host}}/api/v1/orders
+Origin: http://localhost:5173
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: authorization,content-type
+
+### Unlisted origins must not receive Access-Control-Allow-Origin
+OPTIONS {{host}}/api/v1/orders
+Origin: https://unlisted.example
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: authorization,content-type
+
+### Try to register as a Restaurant; the returned role should still be Customer
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Role Check",
+  "phone": "0912345679",
+  "password": "Practice123!",
+  "role": "Restaurant"
+}
+
+### Extra customerId and totalEtb are ignored; values come from the token and server
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "area": "Bole",
+  "phone": "0911000001",
+  "customerId": 4,
+  "totalEtb": 1,
+  "items": [{ "menuItemId": 11, "qty": 1 }]
+}
+### Page sizes above 100 return 400
+GET {{host}}/api/v1/restaurants?page=1&limit=101
+Accept: application/json
+
+### More than 20 area filters return 400
+GET {{host}}/api/v1/restaurants?areas=Bole&areas=Piassa&areas=Arada&areas=Kirkos&areas=Yeka&areas=Gullele&areas=AddisKetema&areas=Lideta&areas=NifasSilk&areas=Bole&areas=Piassa&areas=Arada&areas=Kirkos&areas=Yeka&areas=Gullele&areas=AddisKetema&areas=Lideta&areas=NifasSilk&areas=Bole&areas=Piassa&areas=Arada
+Accept: application/json
+
+### More than 50 order items return 400 before the order is placed
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "area": "Bole",
+  "phone": "0911000001",
+  "items": [
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 },
+    { "menuItemId": 11, "qty": 1 }
+  ]
+}
+
+### Rate-limit check: send this login request 6 times within a minute; the sixth should be 429 with Retry-After: 60
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "+251911000101",
+  "password": "Customer123!"
+}
+
+### Rate-limit check: send this request 11 times within a minute with the same user token; the eleventh should be 429 with Retry-After: 60
+GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{accessToken}}
+Accept: application/json

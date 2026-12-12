@@ -5,11 +5,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using AddisEats.Api.Authorization;
 using System.Security.Claims;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace AddisEats.Api.Controllers;
 
 [ApiController]
 [Authorize]
+[EnableRateLimiting("orders")]
 [Route("api/v1/orders")]
 public class OrdersController : ControllerBase
 {
