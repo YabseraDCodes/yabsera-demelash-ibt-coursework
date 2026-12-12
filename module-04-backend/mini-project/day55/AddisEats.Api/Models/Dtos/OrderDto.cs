@@ -21,7 +21,7 @@ public class OrderItemDto
 
     /// <summary>The menu price per item in Ethiopian birr.</summary>
     /// <example>420</example>
-    public decimal PriceEtb { get; set; }
+    public decimal? PriceEtb { get; set; }
 }
 
 /// <summary>Order details, including prices calculated by the API.</summary>
@@ -49,15 +49,15 @@ public class OrderDto
 
     /// <summary>The sum of item prices before delivery.</summary>
     /// <example>420</example>
-    public decimal SubtotalEtb { get; set; }
+    public decimal? SubtotalEtb { get; set; }
 
     /// <summary>The restaurant delivery fee.</summary>
     /// <example>35</example>
-    public decimal DeliveryFeeEtb { get; set; }
+    public decimal? DeliveryFeeEtb { get; set; }
 
     /// <summary>The server-calculated order amount including delivery.</summary>
     /// <example>455</example>
-    public decimal TotalEtb { get; set; }
+    public decimal? TotalEtb { get; set; }
 
     /// <summary>Whether the order is scheduled for a later time.</summary>
     /// <example>false</example>
@@ -141,14 +141,14 @@ public class UpdateOrderStatusRequest
 
 public static class OrderMapping
 {
-    public static OrderDto ToDto(this Order order)
+    public static OrderDto ToDto(this Order order, bool includePayment = true)
     {
         var items = order.Items.Select(item => new OrderItemDto
         {
             MenuItemId = item.MenuItemId,
             Name = item.Name,
             Qty = item.Qty,
-            PriceEtb = item.PriceEtb
+            PriceEtb = includePayment ? item.PriceEtb : null
         }).ToList();
 
         return new OrderDto
@@ -158,9 +158,9 @@ public static class OrderMapping
             Area = order.Area,
             Phone = order.Phone,
             Items = items,
-            SubtotalEtb = order.SubtotalEtb,
-            DeliveryFeeEtb = order.DeliveryFeeEtb,
-            TotalEtb = order.TotalEtb,
+            SubtotalEtb = includePayment ? order.SubtotalEtb : null,
+            DeliveryFeeEtb = includePayment ? order.DeliveryFeeEtb : null,
+            TotalEtb = includePayment ? order.TotalEtb : null,
             IsScheduled = order.IsScheduled,
             ScheduledFor = order.ScheduledFor,
             Status = order.Status

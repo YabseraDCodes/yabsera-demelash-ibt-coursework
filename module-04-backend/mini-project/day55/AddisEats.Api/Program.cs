@@ -4,9 +4,11 @@ using AddisEats.Api.Common;
 using AddisEats.Api.Models;
 using AddisEats.Api.Filters;
 using AddisEats.Api.Middleware;
+using AddisEats.Api.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text;
@@ -43,7 +45,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(signingKey)
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("VerifiedRestaurant", policy => policy
+        .RequireRole("Restaurant")
+        .RequireClaim("verified", "true"));
+
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+builder.Services.AddSingleton<IAuthorizationHandler, OrderOwnerHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, RestaurantOrderHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, CourierOrderHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, RestaurantOwnerHandler>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>

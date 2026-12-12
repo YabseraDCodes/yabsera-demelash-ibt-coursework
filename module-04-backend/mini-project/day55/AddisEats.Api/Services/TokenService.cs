@@ -18,13 +18,18 @@ public class TokenService
 
     public string CreateAccessToken(User user)
     {
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new Claim(JwtRegisteredClaimNames.Name, user.FullName),
-            new Claim("role", user.Role)
+            new Claim(ClaimTypes.Role, user.Role)
         };
+
+        if (user.Role == "Restaurant")
+        {
+            claims.Add(new Claim("verified", "true"));
+        }
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

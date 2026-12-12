@@ -3,7 +3,9 @@ namespace AddisEats.Api.Models;
 public class Order
 {
     public int Id { get; set; }
+    public int CustomerId { get; set; }
     public int RestaurantId { get; set; }
+    public int? CourierId { get; set; }
     public string Area { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
     public List<OrderItem> Items { get; set; } = new List<OrderItem>();
