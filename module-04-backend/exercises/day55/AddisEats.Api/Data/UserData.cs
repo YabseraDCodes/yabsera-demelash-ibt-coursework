@@ -15,10 +15,10 @@ public static class UserData
             return;
         }
 
-        AddSeedUser("Almaz Bekele", "+251911000101", "Customer123!", "Customer");
-        AddSeedUser("Fikru Tesfaye", "+251911000102", "Restaurant123!", "Restaurant");
-        AddSeedUser("Selamawit Girma", "+251911000103", "Courier123!", "Courier");
-        AddSeedUser("Dawit Hailu", "+251911000104", "Dawit123!", "Customer");
+        AddSeedUser("Almaz <b>Bekele</b>", "+251911000101", "almaz@example.com", "Customer123!", "Customer");
+        AddSeedUser("Fikru Tesfaye", "+251911000102", "fikru@example.com", "Restaurant123!", "Restaurant");
+        AddSeedUser("Selamawit Girma", "+251911000103", "selamawit@example.com", "Courier123!", "Courier");
+        AddSeedUser("Dawit Hailu", "+251911000104", "dawit@example.com", "Dawit123!", "Customer");
     }
 
     public static User? FindByPhone(string phone)
@@ -38,12 +38,13 @@ public static class UserData
         Users.Add(user);
     }
 
-    private static void AddSeedUser(string fullName, string phone, string password, string role)
+    private static void AddSeedUser(string fullName, string phone, string emailAddress, string password, string role)
     {
         var user = new User
         {
             FullName = fullName,
             Phone = phone,
+            EmailAddress = emailAddress,
             Role = role
         };
 

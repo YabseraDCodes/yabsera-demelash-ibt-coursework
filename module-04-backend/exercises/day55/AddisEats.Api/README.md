@@ -260,3 +260,22 @@ The API now has a fallback authorization policy, so routes require a signed-in u
 The exercise does not have a status-update endpoint, so that matrix row is intentionally not implemented there. The capstone has `PATCH /api/v1/orders/{id}/status`: the restaurant may update orders for its restaurant and the assigned courier may update their order. Customers cannot update status. Order payment details are part of the order response; there is no separate payment endpoint.
 
 The seeded orders are ID 1 (Customer 1, Restaurant 1, assigned Courier 3) and ID 2 (Customer 4, Restaurant 2, not assigned). The `.http` file has login requests for the customer, Dawit, restaurant owner, and courier. Copy each access token into its variable before trying the corresponding ownership checks. It includes expected 401, 403, 404, and successful access examples, plus restaurant menu create/update requests.
+
+## Day 65 — Email and notifications
+
+Placing an order raises an `OrderPlaced` event. Cancelling an order raises `OrderCancelled`. The order service raises these events; notification handling and the email/SMS file senders live in the notification service files.
+
+| Event | Recipient | Channel | Message |
+|---|---|---|---|
+| OrderPlaced | Customer | Email and SMS | Order receipt and delivery summary |
+| OrderPlaced | Restaurant owner | Email | New order notice |
+| OrderCancelled | Customer and restaurant owner | Email | Cancellation notice |
+| OrderCancelled | Assigned courier | SMS | Cancellation notice |
+
+Emails contain both HTML and plain text versions. HTML values are encoded, money is formatted in ETB, and the order time is shown in Addis Ababa time. The subject is generic and does not include customer details. The development sender writes `.eml` and `.sms` files under `outbox/`; this folder is ignored by Git. Seeded email addresses use the reserved `example.com` domain, and no live email or SMS provider is configured.
+
+`IEmailSender` and `ISmsSender` describe the two simple sender operations. `EmailTemplateRenderer` fills in the order templates. `NotificationDispatcher` retries temporary failures with 1, 2, 4, and 8 second delays, up to five attempts, and uses an event/order/recipient/channel key so a repeated event does not create another output file. Set `Notifications__SimulateEmailTimeouts=2` before starting the API to simulate two temporary email failures; clear that environment variable afterward. Failed notifications are kept in the in-memory dead-letter list.
+
+The SMS sender records the message character count. Amharic uses Unicode SMS encoding, so messages longer than about 70 characters can take multiple segments and cost more.
+
+Day 65 files: `Models/Notifications.cs` contains notification data; `Services/INotificationServices.cs` defines the sender and event interfaces; `Services/NotificationServices.cs` contains event handling, formatting, retries, and local file senders; `Templates/order-confirmed.en.html` and `.txt` are the email templates. Try order placement and cancellation from `AddisEats.Api.http` and inspect `outbox/`.

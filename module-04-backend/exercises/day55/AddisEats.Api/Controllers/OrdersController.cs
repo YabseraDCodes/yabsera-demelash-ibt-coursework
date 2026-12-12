@@ -69,7 +69,7 @@ public class OrdersController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
-    public ActionResult<OrderDto> Create([FromBody] CreateOrderRequest request)
+    public async Task<ActionResult<OrderDto>> Create([FromBody] CreateOrderRequest request)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!int.TryParse(userId, out var customerId))
@@ -77,7 +77,7 @@ public class OrdersController : ControllerBase
             return Forbid();
         }
 
-        var result = _orderService.Place(request, customerId);
+        var result = await _orderService.Place(request, customerId);
         if (!result.IsSuccess)
         {
             return StatusCode(result.Error!.Status,
@@ -114,7 +114,7 @@ public class OrdersController : ControllerBase
             return Forbid();
         }
 
-        var result = _orderService.Delete(id);
+        var result = await _orderService.Delete(id);
         if (!result.IsSuccess)
         {
             return StatusCode(result.Error!.Status,

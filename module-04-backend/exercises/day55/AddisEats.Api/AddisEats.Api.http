@@ -418,3 +418,14 @@ Content-Type: image/jpeg
 
 < ./docs/day64-samples/too-large.jpg
 --Day64Boundary--
+
+### Day 65: place an order to write local email and SMS files under outbox/
+# The development sender writes files only. No message goes to a real inbox or phone.
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### To test two temporary email failures, set Notifications__SimulateEmailTimeouts=2 before starting the API.
+# The email sender retries, and the idempotency key gives one .eml file after success.
