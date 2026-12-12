@@ -50,3 +50,8 @@ The API was started locally in Development on a temporary port. No Module 3 file
 - The app started in Development using the new local user secret. The old Day 61 key was rotated and is no longer in tracked settings. The old value remains in existing Git history; no history was rewritten.
 
 The CORS browser check against the Module 3 frontend remains unverified because that folder was not accessed.
+
+## Day 66 — SignalR hub security
+
+- The `/hubs/orders` access token is read from the query string only for that hub path; query strings may be logged, so keep tokens short lived and do not log the token value.
+- `OrderHub.Watch` authorizes the order with `OrderOperations.Read` before joining its group, and the hub sends only an order ID and status DTO.

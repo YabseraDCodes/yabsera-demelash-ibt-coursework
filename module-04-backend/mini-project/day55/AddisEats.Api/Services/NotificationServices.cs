@@ -207,7 +207,8 @@ public class OrderNotificationHandler : IOrderEventHandler
             if (customer != null) recipients.Add(customer);
             if (restaurantOwner != null) recipients.Add(restaurantOwner);
         }
-        else if (notificationEvent.Name == "OrderAccepted" && customer != null)
+        else if (notificationEvent.Name == OrderEventNames.StatusChanged &&
+                 order.Status == OrderStatus.Preparing && customer != null)
         {
             recipients.Add(customer);
         }
@@ -384,7 +385,8 @@ public class SmsNotificationChannel : INotificationChannel
         return delivery.EventName switch
         {
             "OrderPlaced" => delivery.Recipient.Role == "Customer",
-            "OrderAccepted" => delivery.Recipient.Role == "Customer",
+            OrderEventNames.StatusChanged => delivery.Recipient.Role == "Customer" &&
+                                     delivery.Order.Status == OrderStatus.Preparing,
             "OrderCancelled" => delivery.Recipient.Role == "Courier",
             _ => false
         };
@@ -397,7 +399,7 @@ public class SmsNotificationChannel : INotificationChannel
         var total = NotificationFormatting.FormatEtb(order.TotalEtb);
         var body = delivery.EventName switch
         {
-            "OrderAccepted" => $"Addis Eats: order {reference} was accepted.",
+            OrderEventNames.StatusChanged => $"Addis Eats: order {reference} was accepted.",
             "OrderCancelled" => $"Addis Eats: order {reference} was cancelled.",
             _ => $"Addis Eats: order {reference} confirmed. Total {total}. Delivery to {order.Area}."
         };

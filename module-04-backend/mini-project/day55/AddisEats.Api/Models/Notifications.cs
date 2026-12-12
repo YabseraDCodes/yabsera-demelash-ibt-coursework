@@ -1,5 +1,10 @@
 namespace AddisEats.Api.Models;
 
+public static class OrderEventNames
+{
+    public const string StatusChanged = "OrderStatusChanged";
+}
+
 public record EmailMessage(
     string To,
     string Subject,

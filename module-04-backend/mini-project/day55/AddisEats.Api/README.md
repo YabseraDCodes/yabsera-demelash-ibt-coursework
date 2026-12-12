@@ -273,7 +273,7 @@ The capstone sends local development notifications for three order events. The o
 |---|---|---|---|
 | OrderPlaced | Customer | Email and SMS | Order receipt and delivery summary |
 | OrderPlaced | Restaurant owner | Email | New order notice |
-| OrderAccepted (Preparing) | Customer | SMS | Acceptance notice |
+| OrderStatusChanged (Preparing) | Customer | SMS | Acceptance notice |
 | OrderCancelled | Customer and restaurant owner | Email | Cancellation notice |
 | OrderCancelled | Assigned courier | SMS | Cancellation notice |
 
@@ -284,3 +284,11 @@ The notification dispatcher retries temporary failures with exponential delays (
 The SMS sender records character count. Amharic messages use Unicode encoding; messages over about 70 characters may span multiple segments and cost more.
 
 Day 65 files: `Models/Notifications.cs` holds event and delivery data; `Services/INotificationServices.cs` defines sender/channel contracts; `Services/NotificationServices.cs` contains event handling, email/SMS channels, retries, and file senders; `Templates/` contains the HTML and plain text email templates. Two rendered examples are in `docs/day65-samples/`. Use the Day 65 requests in `AddisEats.Api.http` and inspect the ignored `outbox/` folder.
+
+## Day 66 — Capstone: live order status
+
+`Hubs/OrderHub.cs` maps the authorized SignalR hub at `/hubs/orders`. `Watch(orderId)` checks the order with the existing `OrderOperations.Read` authorization before joining `order-{id}`. A missing or unauthorized order receives the same `HubException("Not permitted.")`. `Services/OrderStatusHubHandler.cs` receives the same `OrderStatusChanged` event as the Day 65 notification handler and pushes only `{ orderId, status }` to that order's group. It never sends an order entity, token, or customer details. The HTTP response stays the source of truth.
+
+Browser connections pass the short-lived access token through `accessTokenFactory: () => getAccessToken()`; the API reads `access_token` only on `/hubs/orders`. After automatic reconnect, invoke `Watch(orderId)` again and fetch the current order over the authorized HTTP endpoint. This rejoins the group and reconciles any status changes missed while offline. A failed socket is best effort; Day 65 SMS remains the message path for the customer. The client integration and live frontend checks are not included because this task is limited to Module 4.
+
+With two API instances, a watcher connected to one instance will not receive a status update handled by the other because each instance holds its own connections and groups in memory. A SignalR backplane such as Redis shares those messages between instances; no backplane is needed for this single-instance learning project and Redis has not been added.

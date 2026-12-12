@@ -134,10 +134,7 @@ public class OrderService : IOrderService
         order.Value!.Status = status;
         _logger.LogInformation("Order {OrderId} status changed to {Status}", order.Value.Id, status);
 
-        if (status == OrderStatus.Preparing)
-        {
-            await _orderEvents.PublishAsync(new OrderNotificationEvent("OrderAccepted", order.Value));
-        }
+        await _orderEvents.PublishAsync(new OrderNotificationEvent(OrderEventNames.StatusChanged, order.Value));
 
         return Result<Order>.Ok(order.Value);
     }
