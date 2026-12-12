@@ -120,3 +120,57 @@ Try the requests at the top of `AddisEats.Api.http`. A caller-supplied correlati
 The code keeps the safe convention-middleware pattern: a scoped dependency belongs in `InvokeAsync`, not a constructor that is created once for the application. This API does not currently have a suitable scoped per-request state service to demonstrate the unsafe version with two simultaneous orders; adding one solely to create the bug would be extra application behavior. No scoped service is injected into these middleware constructors.
 
 There is no authentication setup or protected endpoint yet. The reversed authentication/authorization experiment depends on those later-day pieces, so the actual order remains correct and the future calls remain commented. No authentication feature was added early just to create an artificial result.
+
+## Day 60 — Logging and API documentation
+
+### Logging policy
+
+- Log with named message-template fields; do not use string concatenation or interpolated strings in logger calls.
+- The request timing middleware writes one completion line with method, path, status, elapsed time, and the correlation ID in its logging scope. Requests over 1000 ms use Warning; other requests use Information.
+- Successful order placement and expected validation or business-rule rejections use Information. An unexpected exception uses Error.
+- Do not log full phone numbers, request bodies, API keys, tokens, connection strings, or home addresses. The order service logs only the order ID, restaurant ID, area, total, and the specific business decision.
+- `appsettings.json` sets the AddisEats category to Debug, Microsoft and Entity Framework Core to Warning, and enables console scopes. The Development file also enables scopes.
+
+The correlation ID is added by middleware and flows through the logging scope. `OrderService` does not receive it as an argument or property, but its log records still carry it.
+
+For one sample `GET /swagger/v1/swagger.json`, the application wrote one Information record: the request timing line. For one sample `POST /api/v1/orders`, it wrote two Information records: the order-placed event and the request timing line. Both POST records showed the same `CorrelationId`; neither included the submitted phone number. This keeps the business event useful without logging the request body.
+
+### Routes and documented responses
+
+| Method and path | Success response | Error responses |
+|---|---|---|
+| `GET /api/v1/restaurants` | 200 restaurant page | 400 validation, 500 server error |
+| `GET /api/v1/restaurants/{id}` | 200 restaurant | 404 missing restaurant, 500 server error |
+| `GET /api/v1/restaurants/{id}/menu` | 200 menu list | 404 missing restaurant, 500 server error |
+| `GET /api/v1/orders/{id}` | 200 order | 404 missing order, 500 server error |
+| `POST /api/v1/orders` | 201 order | 400 validation, 404 missing restaurant, 409 closed restaurant, 422 unsupported area/item/amount, 500 server error |
+| `DELETE /api/v1/orders/{id}` | 204 empty body | 404 missing order, 500 server error |
+
+All error bodies use ProblemDetails; model validation includes the `errors` field. The stable `code` field lets a client distinguish cases that share a status. In particular, the POST endpoint can return `RESTAURANT_NOT_FOUND` (404), `RESTAURANT_CLOSED` (409), `AREA_NOT_SUPPORTED` or `ITEM_NOT_IN_RESTAURANT` (422), and validation failures use `VALIDATION_FAILED` (400).
+
+| Code | Status | Meaning |
+|---|---:|---|
+| `VALIDATION_FAILED` | 400 | Request body or query values are invalid. |
+| `BAD_ARGUMENT` | 400 | An argument exception was handled by the global exception middleware. |
+| `UNAUTHENTICATED` | 401 | The request needs credentials. |
+| `API_KEY_REQUIRED` | 401 | The admin branch did not receive the `X-Api-Key` header. |
+| `FORBIDDEN` | 403 | The caller does not have permission. |
+| `RESOURCE_NOT_FOUND` | 404 | No route matched the request. |
+| `RESTAURANT_NOT_FOUND` | 404 | The requested restaurant does not exist. |
+| `ORDER_NOT_FOUND` | 404 | The requested order does not exist. |
+| `METHOD_NOT_ALLOWED` | 405 | The route does not support that method. |
+| `RESTAURANT_CLOSED` | 409 | The restaurant is not accepting orders. |
+| `STATE_CONFLICT` | 409 | The requested state change conflicts with the current state. |
+| `AREA_NOT_SUPPORTED` | 422 | The delivery area is not supported. |
+| `ITEM_NOT_IN_RESTAURANT` | 422 | The menu item belongs to a different restaurant. |
+| `AMOUNT_INVALID` | 422 | The calculated order amount is invalid. |
+| `VALUE_INVALID` | 422 | A request value cannot be accepted. |
+| `PAYMENT_DECLINED` | 402 | A payment-declined exception was raised; this project has no payment route. |
+| `SERVICE_UNAVAILABLE` | 503 | A required service timed out. |
+| `INTERNAL_ERROR` | 500 | An unexpected server error occurred. |
+
+### Swagger and OpenAPI
+
+The Swagger page is available at `http://localhost:5045/swagger` while running in Development. The machine-readable document is at `http://localhost:5045/swagger/v1/swagger.json`; the generated copy is committed as `docs/openapi.json` for import into tools such as Postman. Swagger gets its title and description from `Program.cs`, endpoint summaries and response explanations from XML comments, examples from DTO properties, and response shapes from `ProducesResponseType` attributes.
+
+The comments in `AddisEats.Api.csproj` turn on XML output and suppress only warning 1591 for undocumented public members. Each action lists the success and expected error response types it can return. The API controllers provide the Swagger groups `Orders`, `Restaurants`, and `RestaurantMenu` from their controller names.

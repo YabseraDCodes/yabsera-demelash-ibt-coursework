@@ -8,25 +8,36 @@ namespace AddisEats.Api.Services;
 
 public class OrderService : IOrderService
 {
+    private readonly ILogger<OrderService> _logger;
     private static readonly List<Order> Orders = new();
     private static int _nextId = 1;
+
+    public OrderService(ILogger<OrderService> logger)
+    {
+        _logger = logger;
+    }
 
     public Result<Order> Place(CreateOrderRequest request)
     {
         var restaurant = RestaurantData.Restaurants.FirstOrDefault(item => item.Id == request.RestaurantId);
         if (restaurant == null)
         {
+            _logger.LogInformation("Order rejected because restaurant {RestaurantId} was not found",
+                request.RestaurantId);
             return Result<Order>.Fail("RESTAURANT_NOT_FOUND", "The restaurant was not found.", 404);
         }
 
         if (!restaurant.IsOpen)
         {
+            _logger.LogInformation("Order rejected because restaurant {RestaurantId} is closed",
+                restaurant.Id);
             return Result<Order>.Fail("RESTAURANT_CLOSED", "This restaurant is closed.", 409);
         }
 
         var validAreas = new[] { "Bole", "Piassa", "Kazanchis", "Megenagna" };
         if (!validAreas.Contains(request.Area, StringComparer.OrdinalIgnoreCase))
         {
+            _logger.LogInformation("Order rejected because area {Area} is not supported", request.Area);
             return Result<Order>.Fail("AREA_NOT_SUPPORTED", "Choose a supported delivery area.", 422);
         }
 
@@ -36,6 +47,8 @@ public class OrderService : IOrderService
             var menuItem = restaurant.Menu.FirstOrDefault(item => item.Id == requestedItem.MenuItemId);
             if (menuItem == null)
             {
+                _logger.LogInformation("Order rejected because menu item {MenuItemId} is not in restaurant {RestaurantId}",
+                    requestedItem.MenuItemId, restaurant.Id);
                 return Result<Order>.Fail("ITEM_NOT_IN_RESTAURANT", "A menu item does not belong to this restaurant.", 422);
             }
 
@@ -52,6 +65,8 @@ public class OrderService : IOrderService
         var total = subtotal + restaurant.DeliveryFeeEtb;
         if (!new EtbAmountAttribute().IsValid(total))
         {
+            _logger.LogInformation("Order rejected because calculated amount for restaurant {RestaurantId} is invalid",
+                restaurant.Id);
             return Result<Order>.Fail("AMOUNT_INVALID", "The order total must be positive and have at most two decimal places.", 422);
         }
 
@@ -72,6 +87,9 @@ public class OrderService : IOrderService
         _nextId++;
         Orders.Add(order);
 
+        _logger.LogInformation("Order {OrderId} placed for restaurant {RestaurantId} in {Area} with total {TotalEtb} ETB",
+            order.Id, order.RestaurantId, order.Area, order.TotalEtb);
+
         return Result<Order>.Ok(order);
     }
 
@@ -91,7 +109,9 @@ public class OrderService : IOrderService
             return Result<bool>.Fail(order.Error!.Code, order.Error.Message, order.Error.Status);
         }
 
-        Orders.Remove(order.Value!);
+        var deletedOrder = order.Value!;
+        Orders.Remove(deletedOrder);
+        _logger.LogInformation("Order {OrderId} cancelled", deletedOrder.Id);
         return Result<bool>.Ok(true);
     }
 }

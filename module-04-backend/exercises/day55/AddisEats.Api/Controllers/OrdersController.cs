@@ -16,7 +16,14 @@ public class OrdersController : ControllerBase
         _orderService = orderService;
     }
 
+    /// <summary>Get the details of a placed order.</summary>
+    /// <param name="id">The order identifier.</param>
+    /// <response code="200">Returns the order.</response>
+    /// <response code="404">No order has this identifier.</response>
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(OrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public ActionResult<OrderDto> GetById(int id)
     {
         var result = _orderService.GetById(id);
@@ -29,7 +36,20 @@ public class OrdersController : ControllerBase
         return result.Value!.ToDto();
     }
 
+    /// <summary>Place a new order for delivery.</summary>
+    /// <param name="request">The restaurant, delivery area, phone number, and items.</param>
+    /// <response code="201">The order was placed and its location is returned.</response>
+    /// <response code="400">The request fields failed validation.</response>
+    /// <response code="404">The restaurant was not found.</response>
+    /// <response code="409">The restaurant is closed.</response>
+    /// <response code="422">The delivery area, menu selection, or calculated amount is not accepted.</response>
     [HttpPost]
+    [ProducesResponseType(typeof(OrderDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public ActionResult<OrderDto> Create([FromBody] CreateOrderRequest request)
     {
         var result = _orderService.Place(request);
@@ -43,7 +63,14 @@ public class OrdersController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = order.Id }, order.ToDto());
     }
 
+    /// <summary>Cancel an order that has not been delivered.</summary>
+    /// <param name="id">The order identifier.</param>
+    /// <response code="204">The order was cancelled.</response>
+    /// <response code="404">No order has this identifier.</response>
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public IActionResult Delete(int id)
     {
         var result = _orderService.Delete(id);
