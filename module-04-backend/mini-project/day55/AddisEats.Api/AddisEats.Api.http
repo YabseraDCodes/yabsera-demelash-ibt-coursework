@@ -1,5 +1,19 @@
 @host = http://localhost:5260
 
+### Correlation id is returned in the header
+GET {{host}}/api/v1/restaurants
+X-Correlation-Id: day59-capstone-check
+Accept: application/json
+
+### Admin branch without an API key short-circuits with 401
+GET {{host}}/admin/status
+Accept: application/json
+
+### Admin branch with an API key header reaches the branch endpoint
+GET {{host}}/admin/status
+X-Api-Key: practice-key
+Accept: application/json
+
 ### All restaurants
 GET {{host}}/api/v1/restaurants
 Accept: application/json

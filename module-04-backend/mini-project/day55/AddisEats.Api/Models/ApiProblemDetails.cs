@@ -5,9 +5,9 @@ namespace AddisEats.Api.Models;
 
 public static class ApiProblemDetails
 {
-    public static ProblemDetails FromError(Error error, string instance)
+    public static ProblemDetails FromError(Error error, string instance, string traceId)
     {
-        return Create(error.Code, error.Status, error.Message, error.Message, instance);
+        return Create(error.Code, error.Status, error.Message, error.Message, instance, traceId: traceId);
     }
 
     public static ProblemDetails Create(
@@ -16,7 +16,8 @@ public static class ApiProblemDetails
         string title,
         string detail,
         string instance,
-        IDictionary<string, string[]>? errors = null)
+        IDictionary<string, string[]>? errors = null,
+        string? traceId = null)
     {
         var problem = new ProblemDetails
         {
@@ -31,6 +32,11 @@ public static class ApiProblemDetails
         if (errors != null)
         {
             problem.Extensions["errors"] = errors;
+        }
+
+        if (traceId != null)
+        {
+            problem.Extensions["traceId"] = traceId;
         }
 
         return problem;

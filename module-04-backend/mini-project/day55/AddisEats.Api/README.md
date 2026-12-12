@@ -74,3 +74,33 @@ A `PaymentDeclinedException` is mapped to 402 as shown in the materials, but thi
 - Controllers: convert service errors to the common ProblemDetails format.
 - `Program.cs`: handle model validation consistently and catch/log unhandled exceptions before other middleware.
 - `AddisEats.Api.http`: provides example success and rejection requests.
+
+## Day 59 — Capstone Week 12 middleware
+
+The three convention-based middleware classes are in `Middleware`; the MVC audit filter is in `Filters`.
+
+- `CorrelationIdMiddleware` accepts a non-empty `X-Correlation-Id` or creates a new ID, sets `TraceIdentifier`, returns the ID in the response header, and places it in a logging scope. All ProblemDetails helpers include the same value as `traceId`.
+- `RequestTimingMiddleware` logs the HTTP method, path, status and elapsed milliseconds. Requests taking more than 1000 ms use Warning; other requests use Information.
+- `ApiKeyMiddleware` short-circuits requests to the `/admin` branch with a 401 ProblemDetails response when `X-Api-Key` is absent. This exercise checks header presence only; it does not claim to authenticate a real key.
+- `AuditActionFilter` logs the action name and bound arguments for `GET /api/v1/restaurants/{id}`, then logs the action result status. It uses MVC context, so it belongs in a filter rather than middleware.
+
+### Pipeline order in `Program.cs`
+
+1. `UseExceptionHandler` is first and can catch errors from all later components.
+2. Correlation ID middleware runs before logging and gives error responses a stable request ID.
+3. Timing middleware wraps everything below it and logs the final response status and duration.
+4. Swagger runs in Development and handles its own URLs.
+5. HTTPS redirection runs before endpoint selection when an HTTPS endpoint is configured.
+6. Static files are not served, so `UseStaticFiles` is left commented at its canonical position.
+7. CORS is not configured here; no origins or CORS policy are added.
+8. `UseRouting` selects the endpoint.
+9. Rate limiter, authentication, and authorization calls are commented in their future positions. Rate limiting is a Day 63 topic; authentication and authorization arrive on Days 61 and 62.
+10. `UseStatusCodePages` fills in ProblemDetails for otherwise-empty error responses.
+11. The `/admin` Map branch has its own API-key middleware and returns before reaching controllers.
+12. `MapControllers` runs controller actions last.
+
+The `AddisEats.Api.http` file has requests to confirm a supplied correlation ID is returned, the admin branch short-circuits without a key header, and the branch continues when the header is present. Console scopes are enabled in Development so the ID appears with the timing log.
+
+### Exercises that need later-day features
+
+No scoped service is captured by a middleware constructor. The two-terminal lifetime experiment is described rather than leaving the known-bad constructor injection in the application; this API does not have request-specific scoped state to expose through a concurrent request. The reversed authentication/authorization experiment also needs a protected endpoint and registered auth handlers, neither of which is in this capstone yet. The future middleware calls remain commented and in their intended order. No exception filter was added; exception responses still have one owner, the global middleware.

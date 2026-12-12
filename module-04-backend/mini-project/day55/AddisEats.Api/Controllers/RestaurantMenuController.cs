@@ -22,7 +22,8 @@ public class RestaurantMenuController : ControllerBase
         var result = _restaurantService.GetMenu(id, category);
         if (!result.IsSuccess)
         {
-            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path));
+            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path,
+                HttpContext.TraceIdentifier));
         }
 
         var menuItems = result.Value!.Select(item => item.ToDto()).ToList();

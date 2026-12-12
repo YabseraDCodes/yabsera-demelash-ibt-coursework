@@ -2,6 +2,7 @@ using AddisEats.Api.Models.Dtos;
 using AddisEats.Api.Models;
 using AddisEats.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using AddisEats.Api.Filters;
 
 namespace AddisEats.Api.Controllers;
 
@@ -35,7 +36,7 @@ public class RestaurantsController : ControllerBase
             return BadRequest(ApiProblemDetails.Create(
                 "VALIDATION_FAILED", 400, "Invalid restaurant query",
                 "The page or limit value is outside the allowed range.",
-                HttpContext.Request.Path, errors));
+                HttpContext.Request.Path, errors, HttpContext.TraceIdentifier));
         }
 
         var restaurants = _restaurantService.Search(query)
@@ -46,12 +47,14 @@ public class RestaurantsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [ServiceFilter(typeof(AuditActionFilter))]
     public ActionResult<RestaurantDto> GetById(int id)
     {
         var result = _restaurantService.GetById(id);
         if (!result.IsSuccess)
         {
-            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path));
+            return NotFound(ApiProblemDetails.FromError(result.Error!, HttpContext.Request.Path,
+                HttpContext.TraceIdentifier));
         }
 
         return result.Value!.ToDto();
