@@ -123,6 +123,20 @@ public class OrderService : IOrderService
             : Result<Order>.Ok(order);
     }
 
+    public async Task<Result<Order>> UpdateStatus(int id, OrderStatus status)
+    {
+        var order = GetById(id);
+        if (!order.IsSuccess)
+        {
+            return Result<Order>.Fail(order.Error!.Code, order.Error.Message, order.Error.Status);
+        }
+
+        order.Value!.Status = status;
+        _logger.LogInformation("Order {OrderId} status changed to {Status}", order.Value.Id, status);
+        await _orderEvents.PublishAsync(new OrderNotificationEvent(OrderEventNames.StatusChanged, order.Value));
+        return Result<Order>.Ok(order.Value);
+    }
+
     public async Task<Result<bool>> Delete(int id)
     {
         var order = GetById(id);

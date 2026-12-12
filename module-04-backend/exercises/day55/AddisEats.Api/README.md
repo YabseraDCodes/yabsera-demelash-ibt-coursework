@@ -253,11 +253,11 @@ The API now has a fallback authorization policy, so routes require a signed-in u
 | Place order | Allowed | Forbidden | Forbidden |
 | Read order | Own orders | Orders for own restaurant | Assigned orders |
 | Cancel order | Own orders | Orders for own restaurant | Forbidden |
-| Update status | No status route in this exercise | No status route in this exercise | No status route in this exercise |
+| Update status | Forbidden | Own restaurant only | Assigned orders |
 | Create or edit menu item | Forbidden | Own restaurant only | Forbidden |
 | View payment details | Own orders | Orders for own restaurant | Forbidden; payment fields are omitted |
 
-The exercise does not have a status-update endpoint, so that matrix row is intentionally not implemented there. The capstone has `PATCH /api/v1/orders/{id}/status`: the restaurant may update orders for its restaurant and the assigned courier may update their order. Customers cannot update status. Order payment details are part of the order response; there is no separate payment endpoint.
+`PATCH /api/v1/orders/{id}/status` allows the restaurant owner to update orders for their restaurant and the assigned courier to update their order. Customers cannot update status. Order payment details are part of the order response; there is no separate payment endpoint.
 
 The seeded orders are ID 1 (Customer 1, Restaurant 1, assigned Courier 3) and ID 2 (Customer 4, Restaurant 2, not assigned). The `.http` file has login requests for the customer, Dawit, restaurant owner, and courier. Copy each access token into its variable before trying the corresponding ownership checks. It includes expected 401, 403, 404, and successful access examples, plus restaurant menu create/update requests.
 
@@ -279,3 +279,15 @@ Emails contain both HTML and plain text versions. HTML values are encoded, money
 The SMS sender records the message character count. Amharic uses Unicode SMS encoding, so messages longer than about 70 characters can take multiple segments and cost more.
 
 Day 65 files: `Models/Notifications.cs` contains notification data; `Services/INotificationServices.cs` defines the sender and event interfaces; `Services/NotificationServices.cs` contains event handling, formatting, retries, and local file senders; `Templates/order-confirmed.en.html` and `.txt` are the email templates. Try order placement and cancellation from `AddisEats.Api.http` and inspect `outbox/`.
+
+## Day 66 — WebSockets and real-time order status
+
+`Hubs/OrderHub.cs` maps the authorized SignalR hub at `/hubs/orders`. `Watch(orderId)` loads the order and runs the existing `OrderOperations.Read` authorization before joining `order-{id}`. A rejected or missing order gets the same `HubException("Not permitted.")`. `Services/OrderStatusHubHandler.cs` listens for `OrderStatusChanged` and pushes only `{ orderId, status }`; it never sends the order entity, token, or customer details. The existing order notification handler also hears that same event and sends the Preparing SMS.
+
+The JWT bearer handler accepts `access_token` from the query string only on `/hubs/orders`, since a browser WebSocket cannot set an Authorization header. Keep access tokens short lived and avoid logging hub URLs because query strings can contain the token. Development CORS allows only the configured frontend origin for the negotiate request. `AddisEats.Api.http` has a negotiate request for checking the authenticated hub endpoint. Frontend connection, cross-customer, and reconnect checks are documented here but were not run because this task is limited to Module 4.
+
+When connecting from the existing frontend, pass `accessTokenFactory: () => getAccessToken()` to the SignalR connection and enable automatic reconnect with backoff. After `onreconnected`, call `Watch(orderId)` again and fetch the current order over its authorized HTTP endpoint. A socket can miss updates while disconnected, so the HTTP read reconciles the screen. If reconnect keeps failing, fall back to polling and show a small reconnecting message. The frontend work is not included in this Module 4 change.
+
+Two API instances do not share their in-memory SignalR connections or group membership. A status change handled by one instance may not reach a watcher connected to the other instance.
+
+A SignalR backplane, such as Redis, lets API instances share messages and is the usual fix. This exercise intentionally stays single-instance and does not add Redis.

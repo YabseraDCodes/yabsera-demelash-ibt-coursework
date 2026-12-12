@@ -88,6 +88,45 @@ public class OrdersController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = order.Id }, order.ToDto());
     }
 
+    /// <summary>Change an order status and publish the change to its watchers.</summary>
+    /// <param name="id">The order identifier.</param>
+    /// <param name="request">The new order status.</param>
+    /// <response code="200">The order status was updated.</response>
+    /// <response code="400">The requested status is invalid.</response>
+    /// <response code="404">No order has this identifier.</response>
+    [HttpPatch("{id:int}/status")]
+    [ProducesResponseType(typeof(OrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<OrderDto>> UpdateStatus(int id, [FromBody] UpdateOrderStatusRequest request)
+    {
+        var order = _orderService.GetById(id);
+        if (!order.IsSuccess)
+        {
+            return NotFound(ApiProblemDetails.FromError(order.Error!, HttpContext.Request.Path,
+                HttpContext.TraceIdentifier));
+        }
+
+        var canUpdate = await _authorizationService.AuthorizeAsync(
+            User, order.Value!, OrderOperations.Update);
+        if (!canUpdate.Succeeded)
+        {
+            return Forbid();
+        }
+
+        var result = await _orderService.UpdateStatus(id, request.Status);
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.Error!.Status,
+                ApiProblemDetails.FromError(result.Error, HttpContext.Request.Path, HttpContext.TraceIdentifier));
+        }
+
+        return result.Value!.ToDto();
+    }
+
     /// <summary>Cancel an order that has not been delivered.</summary>
     /// <param name="id">The order identifier.</param>
     /// <response code="204">The order was cancelled.</response>

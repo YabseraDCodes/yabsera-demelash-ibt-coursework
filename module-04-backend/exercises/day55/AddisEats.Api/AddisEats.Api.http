@@ -429,3 +429,13 @@ Content-Type: application/json
 
 ### To test two temporary email failures, set Notifications__SimulateEmailTimeouts=2 before starting the API.
 # The email sender retries, and the idempotency key gives one .eml file after success.
+
+### Day 66: update order 1 as the restaurant owner; connected watchers receive OrderStatusChanged
+PATCH {{host}}/api/v1/orders/1/status
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: application/json
+
+{ "status": "Preparing" }
+
+### SignalR negotiate without a token is refused (401)
+POST {{host}}/hubs/orders/negotiate?negotiateVersion=1
