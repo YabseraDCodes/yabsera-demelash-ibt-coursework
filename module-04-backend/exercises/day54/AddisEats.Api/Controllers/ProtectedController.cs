@@ -4,10 +4,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace AddisEats.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/protected-resources")]
-public sealed class ProtectedController : ControllerBase
+[Route("api/v1/protected")]
+[Authorize]
+public class ProtectedController : ControllerBase
 {
     [HttpGet]
-    [Authorize]
-    public IActionResult Get() => Ok(new { message = "Authorized" });
+    public IActionResult Get()
+    {
+        return Ok(new { message = "You are authorized." });
+    }
 }

@@ -1,0 +1,23 @@
+From: notifications@addiseats.example
+To: customer@example.com
+Reply-To: support@addiseats.example
+Subject: Addis Eats order update
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="addiseats-day65-sample"
+
+--addiseats-day65-sample
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: base64
+
+RGVhciBBbG1heiA8Yj5CZWtlbGU8L2I+LA0KDQpZb3VyIG9yZGVyIHdhcyBjYW5jZWxsZWQuIFJl
+ZmVyZW5jZTogQUUtMjAyNi0wMDAzLiBUb3RhbDogNDU1LjAwIEVUQi4NClBsYWNlZCBhdCAxMjoz
+MCwgMTMgRGVjZW1iZXIgMjAyNiBBZGRpcyBBYmFiYSB0aW1lLg==
+--addiseats-day65-sample
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: base64
+
+PHA+RGVhciBBbG1heiAmbHQ7YiZndDtCZWtlbGUmbHQ7L2ImZ3Q7LDwvcD4NCjxwPllvdXIgb3Jk
+ZXIgd2FzIGNhbmNlbGxlZC4gUmVmZXJlbmNlOiBBRS0yMDI2LTAwMDMuIFRvdGFsOiA0NTUuMDAg
+RVRCLjwvcD4NCjxwPlBsYWNlZCBhdCAxMjozMCwgMTMgRGVjZW1iZXIgMjAyNiBBZGRpcyBBYmFi
+YSB0aW1lLjwvcD4=
+--addiseats-day65-sample--

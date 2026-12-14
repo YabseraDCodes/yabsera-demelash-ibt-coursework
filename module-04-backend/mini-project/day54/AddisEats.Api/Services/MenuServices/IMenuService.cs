@@ -4,7 +4,7 @@ namespace AddisEats.Api.Services.MenuServices;
 
 public interface IMenuService
 {
-    List<MenuItem> GetAll(string? category);
-    MenuItem? GetById(int id);
-    MenuItem Create(MenuItem menuItem);
+    List<MenuItem> GetMenuItems(string? category);
+    MenuItem? GetMenuItem(int id);
+    MenuItem AddMenuItem(MenuItem menuItem);
 }

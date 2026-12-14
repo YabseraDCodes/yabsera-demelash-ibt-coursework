@@ -1,0 +1,4 @@
+Dear {{CustomerName}},
+
+Your order {{OrderMessage}} Reference: {{OrderReference}}. Total: {{TotalEtb}}.
+Placed at {{PlacedAtLocal}} Addis Ababa time.

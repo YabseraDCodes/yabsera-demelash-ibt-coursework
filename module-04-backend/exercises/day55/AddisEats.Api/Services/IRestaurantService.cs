@@ -1,11 +1,15 @@
-using AddisEats.Api.DTOs;
 using AddisEats.Api.Models;
+using AddisEats.Api.Common;
+using AddisEats.Api.Models.Dtos;
 
 namespace AddisEats.Api.Services;
 
 public interface IRestaurantService
 {
-    IReadOnlyList<RestaurantDto> Search(string? area, int page, int limit);
-    RestaurantDto? GetById(int id);
-    IReadOnlyList<MenuItem>? GetMenu(int id);
+    List<Restaurant> Search(RestaurantQuery query);
+    Result<Restaurant> GetById(int id);
+    Result<List<MenuItem>> GetMenu(int restaurantId, string? category);
+    Result<MenuItem> GetMenuItem(int menuItemId);
+    Result<MenuItem> AddMenuItem(int restaurantId, MenuItemRequest request);
+    Result<MenuItem> UpdateMenuItem(int restaurantId, int menuItemId, MenuItemRequest request);
 }

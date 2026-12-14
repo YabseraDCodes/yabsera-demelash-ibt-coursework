@@ -1,18 +1,456 @@
-@AddisEats.Api_HostAddress = http://localhost:5045
+@host = http://localhost:5045
+@accessToken = paste-access-token-here
+@refreshToken = paste-refresh-token-here
+@dawitAccessToken = paste-dawit-access-token-here
+@restaurantAccessToken = paste-restaurant-access-token-here
+@courierAccessToken = paste-courier-access-token-here
 
-GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?page=1&limit=5
+### Submit a complaint for an order owned by the logged-in customer
+POST {{host}}/api/v1/orders/1/complaints
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "text": "My food arrived late and my number is 0911000101. Delivery address: Bole, House 12."
+}
+
+### The default fake classifier returns Other without calling an AI provider
+### Replace {complaintId} with the ID returned by the complaint request
+GET {{host}}/api/v1/orders/1/complaints/{complaintId}
+Authorization: Bearer {{accessToken}}
 Accept: application/json
 
-###
-GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?page=2&limit=5
+### Log in with the seeded customer, then copy both tokens into the variables above
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "+251911000101",
+  "password": "Customer123!"
+}
+
+
+### Correlation id is returned in the header
+GET {{host}}/api/v1/restaurants
+X-Correlation-Id: day59-exercise-check
 Accept: application/json
 
-###
-GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/12/menu
+### Admin branch without an API key short-circuits with 401
+GET {{host}}/admin/status
+Authorization: Bearer {{accessToken}}
 Accept: application/json
 
-###
-GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/99/menu
+### Admin branch with an API key header reaches the branch endpoint
+GET {{host}}/admin/status
+Authorization: Bearer {{accessToken}}
+X-Api-Key: practice-key
 Accept: application/json
 
-###
+### All restaurants
+GET {{host}}/api/v1/restaurants
+Accept: application/json
+
+### Filtered and paged restaurants
+GET {{host}}/api/v1/restaurants?area=Bole&page=1&limit=5
+Accept: application/json
+
+### Restaurants in more than one area
+GET {{host}}/api/v1/restaurants?areas=Bole&areas=Piassa
+Accept: application/json
+
+### Restaurants with a maximum delivery fee
+GET {{host}}/api/v1/restaurants?maxFeeEtb=35
+Accept: application/json
+
+### Area list with no values keeps all restaurants
+GET {{host}}/api/v1/restaurants
+Accept: application/json
+
+### Page two
+GET {{host}}/api/v1/restaurants?page=2&limit=5
+Accept: application/json
+
+### One restaurant
+GET {{host}}/api/v1/restaurants/1
+Accept: application/json
+
+### Restaurant not found
+GET {{host}}/api/v1/restaurants/9999
+Accept: application/json
+
+### Menu for a restaurant
+GET {{host}}/api/v1/restaurants/1/menu
+Accept: application/json
+
+### No menu items match this category (200 with an empty array)
+GET {{host}}/api/v1/restaurants/1/menu?category=Dessert
+Accept: application/json
+
+### Missing restaurant menu (404)
+GET {{host}}/api/v1/restaurants/9999/menu
+Accept: application/json
+
+### A non-number does not match the id route constraint (404)
+GET {{host}}/api/v1/restaurants/abc
+Accept: application/json
+
+### Create an order (201 with a Location header)
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+X-Correlation-Id: day60-exercise-order
+
+{
+  "restaurantId": 1,
+  "area": "Bole",
+  "phone": "0911000001",
+  "items": [
+    { "menuItemId": 11, "qty": 2 }
+  ],
+  "isScheduled": false
+}
+
+### Read the order created above
+GET {{host}}/api/v1/orders/3
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Delete the order created above (204 with no response body)
+DELETE {{host}}/api/v1/orders/3
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Bad restaurant id type (400 model binding)
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": "one", "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### Invalid phone (400 validation)
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "12345", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### Scheduled order without a time (400 cross-field validation)
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }], "isScheduled": true }
+
+### Restaurant does not exist (404)
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 9999, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 99991, "qty": 1 }] }
+
+### Restaurant is closed (409)
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 12, "area": "Megenagna", "phone": "0911000001", "items": [{ "menuItemId": 121, "qty": 1 }] }
+
+### Unsupported delivery area (422)
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Mercury", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### Menu item belongs to another restaurant (422)
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 21, "qty": 1 }] }
+
+### Customer supplied total is ignored because it is not a request property
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 14, "qty": 1 }], "totalEtb": 1 }
+
+### Missing order (404)
+GET {{host}}/api/v1/orders/9999
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Register a customer (201, no password or hash in the response)
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Sample Customer",
+  "phone": "0912345678",
+  "password": "Practice123!"
+}
+
+### Request an order without a token (401)
+GET {{host}}/api/v1/orders/1
+Accept: application/json
+
+### Refresh the pair; replace both variables with the new values returned
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### Replay the old refresh token after rotation (401; revokes the user token chain)
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "replace-with-the-old-refresh-token"
+}
+
+### Log out using the current refresh token (204)
+POST {{host}}/api/v1/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### The current access token still works briefly after logout
+GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Change password; this revokes all refresh tokens for the signed-in user
+POST {{host}}/api/v1/auth/change-password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "Customer123!",
+  "newPassword": "Customer1234!"
+}
+
+### Log in as Dawit (copy accessToken into dawitAccessToken)
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "+251911000104",
+  "password": "Dawit123!"
+}
+
+### Log in as the restaurant owner (copy accessToken into restaurantAccessToken)
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "+251911000102",
+  "password": "Restaurant123!"
+}
+
+### Log in as the courier (copy accessToken into courierAccessToken)
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "+251911000103",
+  "password": "Courier123!"
+}
+
+### Public restaurant browse is allowed without a token
+GET {{host}}/api/v1/restaurants
+Accept: application/json
+
+### Public menu browse is allowed without a token
+GET {{host}}/api/v1/restaurants/1/menu
+Accept: application/json
+
+### Order route without a token returns 401
+GET {{host}}/api/v1/orders/1
+Accept: application/json
+
+### Customer 1 reads their order 1 (200)
+GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Customer 1 cannot read Dawit's order 2 (403)
+GET {{host}}/api/v1/orders/2
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Dawit reads order 2 (200)
+GET {{host}}/api/v1/orders/2
+Authorization: Bearer {{dawitAccessToken}}
+Accept: application/json
+
+### Dawit cannot read order 1 (403)
+GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{dawitAccessToken}}
+Accept: application/json
+
+### Restaurant owner reads an order for their restaurant 1 (200)
+GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{restaurantAccessToken}}
+Accept: application/json
+
+### Restaurant owner cannot read order 2 for another restaurant (403)
+GET {{host}}/api/v1/orders/2
+Authorization: Bearer {{restaurantAccessToken}}
+Accept: application/json
+
+### Assigned courier reads order 1 (200; payment fields are omitted)
+GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{courierAccessToken}}
+Accept: application/json
+
+### Courier cannot read an unassigned order 2 (403)
+GET {{host}}/api/v1/orders/2
+Authorization: Bearer {{courierAccessToken}}
+Accept: application/json
+
+### Courier cannot add a menu item (403)
+POST {{host}}/api/v1/restaurants/1/menu
+Authorization: Bearer {{courierAccessToken}}
+Content-Type: application/json
+
+{ "name": "Shiro", "category": "Main", "priceEtb": 180 }
+
+### Restaurant owner can add to their own menu (201)
+POST {{host}}/api/v1/restaurants/1/menu
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: application/json
+
+{ "name": "Shiro", "category": "Main", "priceEtb": 180 }
+
+### Restaurant owner cannot add to another restaurant menu (403)
+POST {{host}}/api/v1/restaurants/2/menu
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: application/json
+
+{ "name": "Shiro", "category": "Main", "priceEtb": 180 }
+
+### Verified restaurant owner can update their own menu item (200)
+PUT {{host}}/api/v1/restaurants/1/menu/11
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: application/json
+
+{ "name": "Doro wot", "category": "Main", "priceEtb": 420 }
+
+### Day 64: owner uploads a menu photo (201 with Location)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="real-photo.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/real-photo.jpg
+--Day64Boundary--
+
+### Public photo read (200, Cache-Control: public, max-age=604800)
+GET {{host}}/api/v1/menu-items/11/photo
+
+### Renamed text is rejected by its signature (400, FILE_SIGNATURE_INVALID)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="text-renamed.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/text-renamed.jpg
+--Day64Boundary--
+
+### Disallowed extension (400, FILE_EXTENSION_NOT_ALLOWED)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="text-renamed.txt"
+Content-Type: text/plain
+
+< ./docs/day64-samples/text-renamed.jpg
+--Day64Boundary--
+
+### Empty photo (400, FILE_EMPTY)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="empty.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/empty.jpg
+--Day64Boundary--
+
+### Declared content type does not match the extension (400, FILE_CONTENT_TYPE_NOT_ALLOWED)
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="real-photo.png"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/real-photo.png
+--Day64Boundary--
+
+### Assigned courier uploads a private confirmation photo (201)
+POST {{host}}/api/v1/orders/1/confirmation-photo
+Authorization: Bearer {{courierAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="real-photo.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/real-photo.jpg
+--Day64Boundary--
+
+### Read confirmation photo as an order reader (Cache-Control: private, no-store)
+GET {{host}}/api/v1/orders/1/confirmation-photo
+Authorization: Bearer {{courierAccessToken}}
+
+### Oversized photo returns 413 PAYLOAD_TOO_LARGE
+# Run first: $bytes = [byte[]]::new(5MB + 1); [IO.File]::WriteAllBytes('docs/day64-samples/too-large.jpg', $bytes)
+# Clean up after checking: Remove-Item docs/day64-samples/too-large.jpg
+POST {{host}}/api/v1/menu-items/11/photo
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: multipart/form-data; boundary=Day64Boundary
+
+--Day64Boundary
+Content-Disposition: form-data; name="file"; filename="too-large.jpg"
+Content-Type: image/jpeg
+
+< ./docs/day64-samples/too-large.jpg
+--Day64Boundary--
+
+### Day 65: place an order to write local email and SMS files under outbox/
+# The development sender writes files only. No message goes to a real inbox or phone.
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "area": "Bole", "phone": "0911000001", "items": [{ "menuItemId": 11, "qty": 1 }] }
+
+### To test two temporary email failures, set Notifications__SimulateEmailTimeouts=2 before starting the API.
+# The email sender retries, and the idempotency key gives one .eml file after success.
+
+### Day 66: update order 1 as the restaurant owner; connected watchers receive OrderStatusChanged
+PATCH {{host}}/api/v1/orders/1/status
+Authorization: Bearer {{restaurantAccessToken}}
+Content-Type: application/json
+
+{ "status": "Preparing" }
+
+### SignalR negotiate without a token is refused (401)
+POST {{host}}/hubs/orders/negotiate?negotiateVersion=1

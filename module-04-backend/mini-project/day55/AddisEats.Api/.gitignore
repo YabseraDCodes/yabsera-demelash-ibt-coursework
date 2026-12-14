@@ -1,0 +1,30 @@
+## .NET build output
+bin/
+obj/
+[Bb]uild/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+## Visual Studio and Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Test results
+TestResults/
+*.trx
+
+## Local settings and secrets
+appsettings.*.local.json
+secrets.json
+
+## Uploaded files stay out of the repository
+uploads/
+docs/day64-samples/too-large.jpg
+outbox/
+outbox/
